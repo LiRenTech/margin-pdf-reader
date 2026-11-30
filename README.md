@@ -44,7 +44,15 @@ PDF 原件不被改写。笔记独立保存在当前网站来源下的 IndexedDB
 
 `dist/` 是完整的静态网站，包含 HTML、CSS、原生 ES Modules、PDF.js Worker、字体资源、UI 库、Lucide 图标和示例 PDF。所有资源均使用相对路径，支持 GitHub Pages 的仓库子路径。
 
-部署到 GitHub Pages 时，将 `dist/` 内的内容作为发布目录：可以复制到仓库的 `docs/` 目录后选择该目录作为 Pages 来源，也可以由自己的 Actions 工作流上传 `dist/`。不需要 Node.js 后端、React、打包器或运行时 CDN。`.mjs` 是浏览器原生 JavaScript 模块文件；不要改名或只上传 `index.html`，请保留整个 `dist/` 的文件结构。本项目不包含自动部署工作流。
+本仓库使用 `.github/workflows/pages.yml` 自动部署到 GitHub Pages：
+
+1. 仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
+2. 推送到 `main` 分支会自动发布 `dist/`；也可以在 **Actions → Deploy reader to GitHub Pages → Run workflow** 手动发布。
+3. 在 Actions 中查看发布结果，工作流的 `github-pages` 环境会显示实际网站地址。
+
+默认访问地址：[Margin PDF Reader](https://lirentech.github.io/margin-pdf-reader/)。
+
+工作流直接上传已经包含依赖资源的 `dist/`，无需安装 npm 依赖或构建。不需要 Node.js 后端、React、打包器或运行时 CDN。`.mjs` 是浏览器原生 JavaScript 模块文件；请保留整个 `dist/` 的文件结构。更新依赖资源后，应在本地运行 `npm ci && npm run vendor` 并提交生成的文件。
 
 ## 开发和验证
 
@@ -73,4 +81,4 @@ npm test
 
 已在浏览器实际验证：英文与中文 PDF 打开、文字高亮、选区引用批注、画笔、批注编辑、翻页筛选、刷新恢复、缩放和旋转后的标注对齐，以及 390px 窄屏布局。复杂 PDF、触控笔压感与超大文档仍需要更多真实样本验证。
 
-本次 UI 回归验证通过：Basecoat 标签页方向键、专注模式、颜色与线宽弹层、文字高亮、画笔、批注快捷键保存、撤销、刷新恢复，以及 390 × 844 窄屏阅读与批注弹窗。已在本地模拟 `/yuejian-reader/` 仓库子路径，确认 PDF 与静态 UI 资源能够正常加载；没有执行线上部署。
+本次 UI 回归验证通过：Basecoat 标签页方向键、专注模式、颜色与线宽弹层、文字高亮、画笔、批注快捷键保存、撤销、刷新恢复，以及 390 × 844 窄屏阅读与批注弹窗。已在本地模拟 `/yuejian-reader/` 仓库子路径，确认 PDF 与静态 UI 资源能够正常加载。
