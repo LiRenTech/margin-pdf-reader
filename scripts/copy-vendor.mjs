@@ -1,0 +1,10 @@
+import { cp, mkdir, copyFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+const source = resolve('node_modules/pdfjs-dist');
+const target = resolve('dist/vendor');
+await mkdir(target, { recursive: true });
+for (const file of ['pdf.mjs', 'pdf.worker.mjs']) await copyFile(`${source}/build/${file}`, `${target}/${file}`);
+for (const folder of ['cmaps', 'standard_fonts', 'wasm']) await cp(`${source}/${folder}`, `${target}/${folder}`, { recursive: true });
+await copyFile(`${source}/web/pdf_viewer.css`, `${target}/pdf_viewer.css`);
+await copyFile(`${source}/LICENSE`, `${target}/PDFJS-LICENSE.txt`);
+console.log('PDF.js browser assets copied to dist/vendor.');
