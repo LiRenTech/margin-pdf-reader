@@ -1,46 +1,28 @@
+import { icon } from './icons.mjs';
 import * as pdfjs from './vendor/pdf.mjs';
 import { PALETTE, colorFor, clone, clamp, rectangleToQuad, quadToPoints, pathData, hitAnnotation, History, LocalStore } from './core.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
-const icons = {
-  book:'<path d="M5 3h12a2 2 0 0 1 2 2v16H7a3 3 0 0 1-3-3V4a1 1 0 0 1 1-1Zm-1 15a3 3 0 0 1 3-3h12M10 3v7l3-2 3 2V3"/>',
-  folder:'<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z"/><path d="M3 9h18"/>',
-  cursor:'<path d="m5 3 14 10-7 1-3 7-4-18Z"/>',
-  highlight:'<path d="m9 14-3-3 8-8 7 7-8 8-4-4Zm-3-3-3 7 3 3 7-3M3 21h8"/>',
-  pen:'<path d="m15 4 5 5M4 20l5-1L21 7a2 2 0 0 0-5-5L4 14l-1 7 1-1Z"/>',
-  comment:'<path d="M20 11a8 8 0 0 1-8 8H4l1-5a8 8 0 1 1 15-3Z"/><path d="M8 9h8M8 13h5"/>',
-  eraser:'<path d="m13 3 8 8-9 10H6l-5-5L13 3ZM6 11l8 8M12 21h9"/>',
-  'panel-left':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
-  'panel-right':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
-  undo:'<path d="M3 9h11a6 6 0 0 1 0 12M3 9l5-5M3 9l5 5"/>',
-  redo:'<path d="M21 9H10a6 6 0 0 0 0 12M21 9l-5-5M21 9l-5 5"/>',
-  'chevron-left':'<path d="m14 6-6 6 6 6"/>','chevron-right':'<path d="m10 6 6 6-6 6"/>',
-  plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>',
-  rotate:'<path d="M20 10a8 8 0 1 0-2 8M20 3v7h-7"/>',
-  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
-  sparkle:'<path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/>',
-  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1-1.5 2M12 16h.01"/>',
-  close:'<path d="m6 6 12 12M6 18 18 6"/>',
-};
-const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] || icons.comment}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 const storage = new LocalStore();
 let storageOK = true;
 storage.ready.catch(() => { storageOK = false; saveStatus('error'); });
 const state = { pdf:null, id:null, name:'', annotations:[], history:new History(), page:1, tool:'select', color:'yellow', width:2, rotation:0, zoom:'fit', views:[], selected:null, filter:'all', epoch:0, loading:false, demo:false };
 let selectionData=null, draft=null, editingNote=null, toastTimer, observer, thumbObserver, saveSerial=0, framePending=false, resizeTimer, dragDepth=0, openSerial=0;
-let renderActive=0;
+let renderActive=0, focusPanels=null;
+const toolIcons={select:'cursor',highlight:'highlight',draw:'pen',note:'comment',erase:'eraser'};
 const renderQueue = new Set();
 const hints = {select:'选择一段文字，让思考留下痕迹',highlight:'拖动选择文字，松开即可高亮',draw:'在页面上自由书写，也可以圈出重点',note:'点击页面空白处，写下你的想法',erase:'点击一条高亮、涂鸦或批注即可删除'};
 function svgEl(name, attrs={}) { const el=document.createElementNS(SVG,name); Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el; }
 function el(name, cls, text) { const node=document.createElement(name); if(cls)node.className=cls; if(text!==undefined)node.textContent=text; return node; }
-function notify(message, duration=3000) { $('toast').textContent=message; $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,duration); }
+function notify(message, duration=3000) { const mark=el('span');mark.innerHTML=icon('check');$('toast').replaceChildren(mark,el('span','',message)); $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,duration); }
 function saveStatus(status='saved') {
   const root=$('saveStatus'); root.className='save-status'+(status==='saved'?'':` ${status}`);
   root.lastElementChild.textContent=status==='error'?'保存失败':status==='saving'?'正在保存…':'已保存到本地';
-  root.title=status==='error'?'浏览器未能保存笔记，请检查存储空间或隐私设置。':'笔记仅存于当前浏览器，清除网站数据会删除笔记。';
+  root.firstElementChild.innerHTML=icon(status==='saving'?'loading':status==='error'?'help':'saved');
+  root.dataset.tooltip=status==='error'?'浏览器未能保存笔记，请检查存储空间或隐私设置。':'笔记仅存于当前浏览器，清除网站数据会删除笔记。';
 }
 function safeLocalGet(key) {try{return localStorage.getItem(key);}catch{return null;}}
 function safeLocalSet(key,value) {try{localStorage.setItem(key,value);}catch{}}
@@ -61,11 +43,11 @@ function setTool(tool) {
   if(!hints[tool])return;
   state.tool=tool; document.body.classList.remove(...Object.keys(hints).map(t=>`tool-${t}`)); document.body.classList.add(`tool-${tool}`);
   document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===tool);b.setAttribute('aria-pressed',String(b.dataset.tool===tool));});
-  $('toolHint').textContent=hints[tool]; $('penWidthWrap').hidden=tool!=='draw'; clearSelection();
+  $('toolHint').textContent=hints[tool];$('toolHintIcon').innerHTML=icon(toolIcons[tool]); $('penWidthWrap').hidden=tool!=='draw'; clearSelection();
 }
 function clearSelection() { selectionData=null; $('selectionMenu').hidden=true; window.getSelection()?.removeAllRanges(); }
-function setColor(id) { state.color=id; document.querySelectorAll('.color-button').forEach(b=>{b.classList.toggle('active',b.dataset.color===id);b.setAttribute('aria-pressed',String(b.dataset.color===id));}); }
-for(const color of PALETTE){const b=el('button','color-button');b.dataset.color=color.id;b.style.background=color.fill;b.title=color.label;b.setAttribute('aria-label',color.label);b.onclick=()=>setColor(color.id);$('colors').append(b);}setColor('yellow');
+function setColor(id) { state.color=id;$('currentColor').style.background=colorFor(id).fill;$('colorName').textContent=colorFor(id).label; document.querySelectorAll('.color-button').forEach(b=>{b.classList.toggle('active',b.dataset.color===id);b.setAttribute('aria-pressed',String(b.dataset.color===id));}); }
+for(const color of PALETTE){const b=el('button','color-button');b.dataset.color=color.id;b.style.background=color.fill;b.innerHTML=icon('check');b.dataset.tooltip=color.label;b.setAttribute('aria-label',color.label);b.onclick=()=>setColor(color.id);$('colors').append(b);}setColor('yellow');
 
 async function hashBytes(bytes) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join(''); }
 async function openDocument(bytes,name,{demo=false}={}) {
@@ -124,7 +106,7 @@ async function openDocument(bytes,name,{demo=false}={}) {
 }
 async function openFile(file) { if(!file)return;if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){notify('请选择 PDF 文件');return;}try{await openDocument(new Uint8Array(await file.arrayBuffer()),file.name);}catch{notify('无法读取这个文件，请重新选择');} }
 async function openDemo() {try{const response=await fetch(new URL('./assets/welcome.pdf',import.meta.url));if(!response.ok)throw new Error('Demo missing');await openDocument(new Uint8Array(await response.arrayBuffer()),'The Art of Deliberate Reading.pdf',{demo:true});}catch(error){console.error(error);$('loadingCover').hidden=true;notify('示例暂时无法加载，请打开你自己的 PDF。');}}
-function scaleFor(view) {if(state.zoom!=='fit')return state.zoom;const width=state.rotation%180?view.baseHeight:view.baseWidth;const padding=innerWidth<590?20:innerWidth<1250?48:68;return clamp(($('readerScroll').clientWidth-padding)/width,.2,1.55);}
+function scaleFor(view) {if(state.zoom!=='fit')return state.zoom;const width=state.rotation%180?view.baseHeight:view.baseWidth;const padding=innerWidth<=590?20:innerWidth<=800?32:innerWidth<=1150?48:68;return clamp(($('readerScroll').clientWidth-padding)/width,.2,1.55);}
 function sizeView(view) {
   const scale=scaleFor(view);const rotated=state.rotation%180;
   const viewport=view.page?.getViewport({scale,rotation:(view.page.rotate+state.rotation)%360});
@@ -181,7 +163,7 @@ function updateControls(){
   $('zoomLabel').textContent=state.zoom==='fit'?'适宽':`${Math.round(state.zoom*100)}%`;
   state.views.forEach(v=>{v.thumb.classList.toggle('active',v.number===state.page);if(v.number===state.page)v.thumb.setAttribute('aria-current','page');else v.thumb.removeAttribute('aria-current');});
 }
-function goToPage(number,smooth=true){if(!state.pdf)return;number=clamp(Number(number)||1,1,state.pdf.numPages);state.page=number;const v=state.views[number-1];queueRender(v);$('readerScroll').scrollTo({top:v.node.offsetTop-($('pages').offsetTop||0)-20,behavior:smooth?'smooth':'instant'});updateControls();if(state.filter==='current')renderNotes();safeLocalSet(`yuejian:page:${state.id}`,String(number));if(innerWidth<=800)document.body.classList.add('pages-closed');}
+function goToPage(number,smooth=true){if(!state.pdf)return;number=clamp(Number(number)||1,1,state.pdf.numPages);state.page=number;const v=state.views[number-1];queueRender(v);$('readerScroll').scrollTo({top:v.node.offsetTop-($('pages').offsetTop||0)-20,behavior:smooth?'smooth':'instant'});updateControls();if(state.filter==='current')renderNotes();safeLocalSet(`yuejian:page:${state.id}`,String(number));if(innerWidth<=800){document.body.classList.add('pages-closed');syncPanels();}}
 function onScroll(){
   $('selectionMenu').hidden=true;if(framePending)return;framePending=true;
   requestAnimationFrame(()=>{framePending=false;const root=$('readerScroll').getBoundingClientRect();let best=state.page,min=Infinity;
@@ -212,9 +194,9 @@ function renderNotes(){
   $('notesCount').textContent=state.annotations.length;$('notesList').replaceChildren();
   const notes=state.annotations.filter(a=>state.filter==='all'||a.page===state.page).sort((a,b)=>a.page-b.page||a.createdAt-b.createdAt);
   $('filteredCount').textContent=notes.length?`${notes.length} 条`:'';
-  if(!notes.length){const empty=el('div','empty-notes');empty.innerHTML=`<div class="empty-illustration"><i></i><i></i><i></i><i></i>${icon('pen')}</div>`;empty.append(el('strong','',state.filter==='current'?'这一页，还留着空白':'让阅读留下痕迹'));const p=el('p');p.append(document.createTextNode('划下一句触动你的话，'),el('br'),document.createTextNode('或在页边写下一个新的想法。'));empty.append(p);const b=el('button','','试试文字高亮');b.onclick=()=>{setTool('highlight');if(innerWidth<=800)document.body.classList.add('notes-closed');};empty.append(b);$('notesList').append(empty);return;}
+  if(!notes.length){const empty=el('div','empty-notes');empty.innerHTML=`<div class="empty-illustration">${icon('notebook')}</div>`;empty.append(el('strong','',state.filter==='current'?'这一页，还留着空白':'让阅读留下痕迹'));const p=el('p');p.append(document.createTextNode('划下一句触动你的话，'),el('br'),document.createTextNode('或在页边写下一个新的想法。'));empty.append(p);const b=el('button','btn','试试文字高亮');b.dataset.variant='outline';b.dataset.size='sm';b.onclick=()=>{setTool('highlight');if(innerWidth<=800){document.body.classList.add('notes-closed');syncPanels();}};empty.append(b);$('notesList').append(empty);return;}
   for(const note of notes){
-    const card=el('article','note-card'+(note.id===state.selected?' selected':''));card.dataset.id=note.id;card.style.setProperty('--note-color',colorFor(note.color).fill);card.tabIndex=0;card.setAttribute('aria-label',`第 ${note.page} 页${note.type==='draw'?'涂鸦':note.type==='highlight'?'高亮':'批注'}`);
+    const card=el('article','note-card card'+(note.id===state.selected?' selected':''));card.dataset.id=note.id;card.style.setProperty('--note-color',colorFor(note.color).fill);card.tabIndex=0;card.setAttribute('aria-label',`第 ${note.page} 页${note.type==='draw'?'涂鸦':note.type==='highlight'?'高亮':'批注'}`);
     const top=el('div','card-top'),type=el('span','card-type');type.innerHTML=icon(note.type==='draw'?'pen':note.type==='highlight'?'highlight':'comment');type.append(document.createTextNode(note.type==='draw'?'自由涂鸦':note.type==='highlight'?'文字高亮':'文字批注'));top.append(type,el('span','card-page',`第 ${note.page} 页`));card.append(top);
     if(note.quote)card.append(el('blockquote','',note.quote));
     if(note.text)card.append(el('p','card-text',note.text));
@@ -223,12 +205,12 @@ function renderNotes(){
       const svg=svgEl('svg',{class:'draw-preview',viewBox:`${minX-3} ${-minY-h-3} ${w+6} ${h+6}`,preserveAspectRatio:'xMinYMid meet'});const path=svgEl('polyline',{points:note.points.map(([x,y])=>`${x},${-y}`).join(' '),fill:'none',stroke:colorFor(note.color).ink,'stroke-width':note.width,'stroke-linecap':'round','stroke-linejoin':'round'});svg.append(path);card.append(svg);
     }
     const bottom=el('div','card-bottom');const time=el('time','',new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(note.createdAt)));time.dateTime=new Date(note.createdAt).toISOString();bottom.append(time);
-    const edit=el('button','',note.type==='note'?'编辑':'写想法');edit.setAttribute('aria-label',`${note.type==='note'?'编辑':'补充'}第 ${note.page} 页的${note.type==='draw'?'涂鸦':'批注'}`);edit.onclick=e=>{e.stopPropagation();editAnnotation(note);};
-    const remove=el('button','delete-note','删除');remove.setAttribute('aria-label',`删除第 ${note.page} 页的标注`);remove.onclick=e=>{e.stopPropagation();removeAnnotation(note.id);notify('标注已删除，可以撤销');};bottom.append(edit,remove);card.append(bottom);card.onclick=()=>focusAnnotation(note.id);card.onkeydown=e=>{if(e.target===card&&e.key==='Enter')focusAnnotation(note.id);};$('notesList').append(card);
+    const edit=el('button','btn');edit.dataset.variant='ghost';edit.dataset.size='sm';edit.innerHTML=icon('edit');edit.append(document.createTextNode(note.type==='note'?'编辑':'写想法'));edit.setAttribute('aria-label',`${note.type==='note'?'编辑':'补充'}第 ${note.page} 页的${note.type==='draw'?'涂鸦':'批注'}`);edit.onclick=e=>{e.stopPropagation();editAnnotation(note);};
+    const remove=el('button','btn delete-note');remove.dataset.variant='ghost';remove.dataset.size='icon-sm';remove.dataset.tooltip='删除';remove.innerHTML=icon('trash');remove.setAttribute('aria-label',`删除第 ${note.page} 页的标注`);remove.onclick=e=>{e.stopPropagation();removeAnnotation(note.id);notify('标注已删除，可以撤销');};bottom.append(edit,remove);card.append(bottom);card.onclick=()=>focusAnnotation(note.id);card.onkeydown=e=>{if(e.target===card&&e.key==='Enter')focusAnnotation(note.id);};$('notesList').append(card);
   }
 }
 async function focusAnnotation(id){
-  const note=state.annotations.find(a=>a.id===id);if(!note)return;state.selected=id;document.body.classList.remove('notes-closed');
+  const note=state.annotations.find(a=>a.id===id);if(!note)return;state.selected=id;focusPanels=null;document.body.classList.remove('notes-closed');syncPanels();
   const v=state.views[note.page-1];await renderPage(v);state.page=note.page;updateControls();state.views.forEach(paintPage);renderNotes();
   const point=note.point||note.points?.[0]||note.quads?.[0]?.[0];let y=0;if(point&&v.viewport)y=v.viewport.convertToViewportPoint(...point)[1];
   $('readerScroll').scrollTo({top:v.node.offsetTop+y-100,behavior:'smooth'});
@@ -262,13 +244,15 @@ function captureSelection(){
 }
 function highlightSelection(){if(!selectionData)return;const {groups,quote}=selectionData;commit(()=>{for(const g of groups)state.annotations.push({id:crypto.randomUUID(),type:'highlight',page:g.page,quads:g.quads,quote:groups.length===1?quote:`（跨页选区）${quote}`,color:state.color,createdAt:Date.now()});});clearSelection();}
 function noteFromSelection(){if(!selectionData)return;const {groups,quote}=selectionData;const first=groups[0];editAnnotation({type:'note',page:first.page,point:first.quads[0][1],quads:first.quads,quote,text:'',color:state.color});clearSelection();}
-function editAnnotation(note){editingNote=clone(note);$('noteDialogTitle').textContent=note.id?'补充你的想法':'写下你的想法';$('noteLocation').textContent=`第 ${note.page} 页 · ${state.name}`;$('noteQuote').textContent=note.quote||'';$('noteQuote').hidden=!note.quote;$('noteText').value=note.text||'';$('noteDialog').showModal();setTimeout(()=>$('noteText').focus(),30);}
+function editAnnotation(note){editingNote=clone(note);$('noteDialogTitle').textContent=note.id?(note.type==='note'?'编辑批注':'为标注写下想法'):'写下你的想法';$('noteLocation').textContent=`第 ${note.page} 页 · ${state.name}`;$('noteQuote').textContent=note.quote||'';$('noteQuote').hidden=!note.quote;$('noteText').value=note.text||'';updateNoteCount();$('noteDialog').showModal();setTimeout(()=>$('noteText').focus(),30);}
 $('noteForm').onsubmit=e=>{e.preventDefault();const text=$('noteText').value.trim();if(!text){$('noteText').focus();return;}const note=editingNote;if(!note)return;
   if(note.id)commit(()=>{const item=state.annotations.find(a=>a.id===note.id);if(item){item.text=text;item.updatedAt=Date.now();}});
   else addAnnotation({...note,text});
   $('noteDialog').close();editingNote=null;notify('批注已保存');
 };
 const closeNote=()=>{$('noteDialog').close();editingNote=null;};$('cancelNote').onclick=closeNote;$('cancelNoteX').onclick=closeNote;
+function updateNoteCount(){$('noteCharCount').textContent=`${$('noteText').value.length.toLocaleString('en-US')} / 20,000`;}
+$('noteText').oninput=updateNoteCount;
 $('noteText').onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){$('noteForm').requestSubmit();}};
 
 $('openButton').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{openFile(e.target.files[0]);e.target.value='';};$('demoButton').onclick=openDemo;
@@ -280,19 +264,27 @@ $('zoomIn').onclick=()=>{if(state.views.length)setZoom((state.zoom==='fit'?scale
 $('rotateButton').onclick=()=>{state.rotation=(state.rotation+90)%360;relayout();};
 $('penWidth').oninput=e=>{state.width=Number(e.target.value);$('penWidthLabel').textContent=state.width;};
 $('readerScroll').addEventListener('scroll',onScroll,{passive:true});
-for(const [id,cls] of [['togglePages','pages-closed'],['closePages','pages-closed'],['toggleNotes','notes-closed'],['closeNotes','notes-closed']])$(id).onclick=()=>{document.body.classList.toggle(cls);};
+function syncPanels(){
+  $('togglePages').setAttribute('aria-expanded',String(!document.body.classList.contains('pages-closed')));
+  $('toggleNotes').setAttribute('aria-expanded',String(!document.body.classList.contains('notes-closed')));
+  const focused=Boolean(focusPanels);$('focusButton').setAttribute('aria-pressed',String(focused));
+  $('focusButton').setAttribute('aria-label',focused?'退出专注阅读':'专注阅读');$('focusButton').dataset.tooltip=focused?'退出专注阅读':'专注阅读';$('focusButton').innerHTML=icon(focused?'collapse':'expand');
+}
+for(const [id,cls] of [['togglePages','pages-closed'],['closePages','pages-closed'],['toggleNotes','notes-closed'],['closeNotes','notes-closed']])$(id).onclick=()=>{focusPanels=null;if(id.startsWith('close'))document.body.classList.add(cls);else document.body.classList.toggle(cls);syncPanels();};
+$('focusButton').onclick=()=>{if(focusPanels){for(const [cls,closed] of Object.entries(focusPanels))document.body.classList.toggle(cls,closed);focusPanels=null;}else{focusPanels=Object.fromEntries(['pages-closed','notes-closed'].map(cls=>[cls,document.body.classList.contains(cls)]));document.body.classList.add('pages-closed','notes-closed');}syncPanels();};
+function positionPalette(){const r=$('colorControl').getBoundingClientRect(),p=$('colorPopover');p.style.left=`${clamp(r.left-12,8,innerWidth-p.offsetWidth-8)}px`;p.style.top=`${clamp(r.bottom+10,8,innerHeight-p.offsetHeight-8)}px`;}
+$('colorPopover').addEventListener('toggle',e=>{$('colorControl').setAttribute('aria-expanded',String(e.newState==='open'));if(e.newState==='open')positionPalette();});
+window.addEventListener('resize',()=>{if($('colorPopover').matches(':popover-open'))positionPalette();});
 new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state.zoom==='fit')relayout();},160);}).observe($('readerScroll'));
-function switchFilter(filter){state.filter=filter;$('allNotes').classList.toggle('active',filter==='all');$('currentNotes').classList.toggle('active',filter==='current');renderNotes();}
+function switchFilter(filter){state.filter=filter;$('allNotes').setAttribute('aria-pressed',String(filter==='all'));$('currentNotes').setAttribute('aria-pressed',String(filter==='current'));$('allNotes').classList.toggle('active',filter==='all');$('currentNotes').classList.toggle('active',filter==='current');renderNotes();}
 $('allNotes').onclick=()=>switchFilter('all');$('currentNotes').onclick=()=>switchFilter('current');
-$('thumbTab').onclick=()=>{$('thumbTab').classList.add('active');$('outlineTab').classList.remove('active');$('thumbnailList').hidden=false;$('outlineList').hidden=true;};
-$('outlineTab').onclick=()=>{$('outlineTab').classList.add('active');$('thumbTab').classList.remove('active');$('thumbnailList').hidden=true;$('outlineList').hidden=false;};
 $('selectionMenu').onpointerdown=e=>e.preventDefault();$('selectionHighlight').onclick=highlightSelection;$('selectionNote').onclick=noteFromSelection;
 document.addEventListener('pointerup',()=>setTimeout(captureSelection,20));
 document.addEventListener('keyup',e=>{if(e.shiftKey)captureSelection();});
 document.addEventListener('selectionchange',()=>{if(window.getSelection()?.isCollapsed)$('selectionMenu').hidden=true;});
 $('helpButton').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();$('helpDone').onclick=()=>$('helpDialog').close();
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,textarea,[contenteditable="true"]')||document.querySelector('dialog[open]'))return;
+  if(e.defaultPrevented||e.target.closest('input,textarea,[contenteditable="true"],[role="tablist"]')||document.querySelector('dialog[open]'))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -306,6 +298,7 @@ document.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('dro
 document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropOverlay').hidden=true;openFile(e.dataTransfer.files[0]);});
 const mobileLayout=matchMedia('(max-width:800px)');
 if(mobileLayout.matches)document.body.classList.add('pages-closed','notes-closed');
-mobileLayout.addEventListener('change',e=>{document.body.classList.toggle('pages-closed',e.matches);document.body.classList.toggle('notes-closed',e.matches);});
+mobileLayout.addEventListener('change',e=>{focusPanels=null;document.body.classList.toggle('pages-closed',e.matches);document.body.classList.toggle('notes-closed',e.matches);syncPanels();});
+syncPanels();
 setTool('select');
 try { const last=safeLocalGet('yuejian:last');const cached=last?await storage.get('documents',last):null;if(cached?.blob)await openDocument(new Uint8Array(await cached.blob.arrayBuffer()),cached.name,{demo:cached.demo});else await openDemo(); }catch{await openDemo();}

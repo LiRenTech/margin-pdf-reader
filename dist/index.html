@@ -2,68 +2,79 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f9f6">
-  <meta name="description" content="阅间，让阅读留下思考。打开 PDF，自由高亮、涂鸦和批注，所有内容保存在当前设备。">
+  <meta name="theme-color" content="#f8faf9">
+  <meta name="description" content="阅间，给阅读留一点自己的思考。在浏览器中打开 PDF，高亮、涂鸦与批注。">
   <title>阅间 · PDF 阅读与批注</title>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+  <link rel="stylesheet" href="./vendor/basecoat/basecoat.min.css">
   <link rel="stylesheet" href="./vendor/pdf_viewer.css">
   <link rel="stylesheet" href="./style.css">
+  <script src="./vendor/basecoat/basecoat.min.js" defer></script>
+  <script src="./vendor/basecoat/tabs.min.js" defer></script>
 </head>
 <body>
   <header class="app-header">
-    <a class="brand" href="./" aria-label="阅间首页"><span class="brand-mark" data-icon="book"></span><strong>阅间</strong><span class="brand-en">MARGIN</span></a>
-    <span class="header-divider"></span>
-    <div class="document-title"><span id="documentName">正在打开阅读空间…</span><span id="demoTag" class="tag">示例文档</span></div>
-    <div class="header-actions"><span id="saveStatus" class="save-status"><span class="status-dot"></span><span>本地保存</span></span><button class="icon-button help-button" id="helpButton" title="使用说明" aria-label="使用说明" data-icon="help"></button><button class="primary-button" id="openButton"><span data-icon="folder"></span><span>打开 PDF</span></button></div>
+    <a class="brand" href="./" aria-label="阅间首页"><span class="brand-mark" data-icon="book"></span><span><strong>阅间</strong><small>MARGIN</small></span></a>
+    <div class="header-divider"></div>
+    <div class="document-title"><span class="document-icon" data-icon="file"></span><div><span id="documentName">正在打开阅读空间…</span><span class="document-subtitle">给阅读留一点自己的思考</span></div><span id="demoTag" class="badge" data-variant="secondary">示例</span></div>
+    <div class="header-actions">
+      <span id="saveStatus" class="save-status" data-tooltip="笔记保存在当前浏览器" data-side="bottom"><span data-icon="saved"></span><span>本地保存</span></span>
+      <button class="btn" data-variant="ghost" data-size="icon" id="focusButton" data-tooltip="专注阅读" data-side="bottom" aria-label="专注阅读" aria-pressed="false"><span data-icon="expand"></span></button>
+      <button class="btn help-button" data-variant="ghost" data-size="icon" id="helpButton" data-tooltip="使用说明与快捷键" data-side="bottom" aria-label="使用说明" data-icon="help"></button>
+      <button class="btn" id="openButton"><span data-icon="folder"></span><span>打开 PDF</span></button>
+    </div>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
   </header>
   <div class="workspace">
     <aside class="page-sidebar" id="pageSidebar" aria-label="页面导航">
-      <div class="sidebar-heading"><span>文档导航</span><button class="icon-button" id="closePages" aria-label="关闭页面导航" data-icon="panel-left"></button></div>
-      <div class="sidebar-tabs"><button id="thumbTab" class="tab active">缩略图</button><button id="outlineTab" class="tab">目录</button></div>
-      <div id="thumbnailList" class="thumbnail-list"></div><div id="outlineList" class="outline-list" hidden></div>
-      <div class="sidebar-bottom"><span data-icon="lock"></span><div>留在你的设备上<small>PDF 原件始终不被改写</small></div></div>
+      <div class="sidebar-heading"><span>文档导航</span><button class="btn" data-variant="ghost" data-size="icon-sm" id="closePages" aria-label="关闭页面导航" data-tooltip="收起导航" data-side="right" data-icon="panel-left"></button></div>
+      <div class="tabs navigation-tabs" id="navigationTabs">
+        <nav role="tablist" aria-label="文档导航类型"><button id="thumbTab" role="tab" aria-controls="thumbnailList" aria-selected="true" tabindex="0"><span data-icon="grid"></span>页面</button><button id="outlineTab" role="tab" aria-controls="outlineList" aria-selected="false" tabindex="-1"><span data-icon="outline"></span>目录</button></nav>
+        <div id="thumbnailList" class="thumbnail-list" role="tabpanel" aria-labelledby="thumbTab" tabindex="-1"></div>
+        <div id="outlineList" class="outline-list" role="tabpanel" aria-labelledby="outlineTab" tabindex="-1" hidden></div>
+      </div>
+      <div class="sidebar-bottom"><span data-icon="lock"></span><div>只在本地保存<small>PDF 原件不会被改写</small></div></div>
     </aside>
     <main class="reader-main">
       <div class="reader-toolbar">
-        <button class="icon-button" id="togglePages" title="显示 / 隐藏页面导航" aria-label="显示或隐藏页面导航" data-icon="panel-left"></button>
+        <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="togglePages" data-tooltip="页面导航" data-side="bottom" aria-label="显示或隐藏页面导航" aria-expanded="true" aria-controls="pageSidebar" data-icon="panel-left"></button>
         <div class="tool-group" id="tools" role="toolbar" aria-label="批注工具">
-          <button class="tool-button active" data-tool="select" title="选择文字 (V)" aria-label="选择文字" aria-pressed="true"><span data-icon="cursor"></span><span class="tool-label">选择</span></button>
-          <button class="tool-button" data-tool="highlight" title="文字高亮 (H)" aria-label="文字高亮" aria-pressed="false"><span data-icon="highlight"></span><span class="tool-label">高亮</span></button>
-          <button class="tool-button" data-tool="draw" title="自由涂鸦 (D)" aria-label="自由涂鸦" aria-pressed="false"><span data-icon="pen"></span><span class="tool-label">画笔</span></button>
-          <button class="tool-button" data-tool="note" title="文字批注 (N)" aria-label="文字批注" aria-pressed="false"><span data-icon="comment"></span><span class="tool-label">批注</span></button>
-          <button class="tool-button" data-tool="erase" title="点击删除标注 (E)" aria-label="橡皮擦" aria-pressed="false"><span data-icon="eraser"></span></button>
+          <button class="btn tool-button active" data-variant="ghost" data-tool="select" data-tooltip="选择文字 · V" data-side="bottom" aria-label="选择文字" aria-pressed="true"><span data-icon="cursor"></span><span class="tool-label">选择</span></button>
+          <button class="btn tool-button" data-variant="ghost" data-tool="highlight" data-tooltip="文字高亮 · H" data-side="bottom" aria-label="文字高亮" aria-pressed="false"><span data-icon="highlight"></span><span class="tool-label">高亮</span></button>
+          <button class="btn tool-button" data-variant="ghost" data-tool="draw" data-tooltip="自由画笔 · D" data-side="bottom" aria-label="自由涂鸦" aria-pressed="false"><span data-icon="pen"></span><span class="tool-label">画笔</span></button>
+          <button class="btn tool-button" data-variant="ghost" data-tool="note" data-tooltip="文字批注 · N" data-side="bottom" aria-label="文字批注" aria-pressed="false"><span data-icon="comment"></span><span class="tool-label">批注</span></button>
+          <button class="btn tool-button" data-variant="ghost" data-tool="erase" data-tooltip="删除标注 · E" data-side="bottom" aria-label="橡皮擦" aria-pressed="false"><span data-icon="eraser"></span></button>
         </div>
-        <span class="toolbar-divider"></span>
-        <div class="colors" id="colors" role="group" aria-label="标注颜色"></div>
-        <label class="pen-width" id="penWidthWrap" hidden title="画笔粗细"><input type="range" id="penWidth" min="1" max="8" value="2" aria-label="画笔粗细"><span id="penWidthLabel">2</span></label>
+        <div class="toolbar-divider" role="separator"></div>
+        <button id="colorControl" class="btn color-control" data-variant="ghost" popovertarget="colorPopover" aria-label="标注颜色与画笔粗细" aria-controls="colorPopover" aria-expanded="false" data-tooltip="颜色与笔触" data-side="bottom"><span id="currentColor" class="current-color"></span><span data-icon="chevron-down"></span></button>
         <div class="toolbar-spacer"></div>
-        <button class="icon-button" id="undoButton" title="撤销 (⌘/Ctrl Z)" aria-label="撤销" data-icon="undo" disabled></button>
-        <button class="icon-button" id="redoButton" title="重做 (⌘/Ctrl Shift Z)" aria-label="重做" data-icon="redo" disabled></button>
-        <span class="toolbar-divider"></span>
-        <button class="icon-button" id="toggleNotes" title="显示 / 隐藏批注" aria-label="显示或隐藏批注面板" data-icon="panel-right"></button>
+        <div class="history-tools"><button class="btn" data-variant="ghost" data-size="icon-sm" id="undoButton" data-tooltip="撤销 · ⌘/Ctrl Z" data-side="bottom" aria-label="撤销" data-icon="undo" disabled></button><button class="btn" data-variant="ghost" data-size="icon-sm" id="redoButton" data-tooltip="重做 · ⌘/Ctrl ⇧Z" data-side="bottom" aria-label="重做" data-icon="redo" disabled></button></div>
+        <div class="toolbar-divider" role="separator"></div>
+        <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="toggleNotes" data-align="end" data-tooltip="我的批注" data-side="bottom" aria-label="显示或隐藏批注面板" aria-expanded="true" aria-controls="notesSidebar" data-icon="panel-right"></button>
       </div>
-      <div class="document-bar"><div><span class="soft-dot"></span><span id="toolHint">选择一段文字，让思考留下痕迹</span></div><button id="demoButton" class="text-button">试读示例 <span>↗</span></button></div>
-      <div class="reader-scroll" id="readerScroll" tabindex="0" aria-label="PDF 阅读区域"><div class="pages" id="pages"></div><div class="loading-cover" id="loadingCover"><div class="spinner"></div><p id="loadingText">正在打开 PDF…</p></div></div>
-      <div class="reader-footer">
-        <div class="page-controls"><button id="previousPage" class="icon-button" aria-label="上一页" data-icon="chevron-left"></button><label><input id="pageNumber" aria-label="页码" type="number" min="1" value="1"><span>/ <span id="pageCount">—</span></span></label><button id="nextPage" class="icon-button" aria-label="下一页" data-icon="chevron-right"></button></div>
+      <div class="document-bar"><div><span class="hint-icon" data-icon="cursor" id="toolHintIcon"></span><span id="toolHint">选择一段文字，让思考留下痕迹</span></div><button id="demoButton" class="btn" data-variant="ghost" data-size="sm">试读示例<span data-icon="external"></span></button></div>
+      <div class="reader-scroll" id="readerScroll" tabindex="0" aria-label="PDF 阅读区域"><div class="pages" id="pages"></div><div class="loading-cover" id="loadingCover"><span class="spinner" data-icon="loading"></span><p id="loadingText">正在打开 PDF…</p></div></div>
+      <footer class="reader-footer">
+        <div class="page-controls"><button id="previousPage" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="上一页" data-tooltip="上一页" data-icon="chevron-left"></button><label><input id="pageNumber" class="input" aria-label="页码" type="number" min="1" value="1"><span>/ <span id="pageCount">—</span></span></label><button id="nextPage" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="下一页" data-tooltip="下一页" data-icon="chevron-right"></button></div>
         <span class="footer-caption" id="footerCaption">慢一点，读深一点。</span>
-        <div class="zoom-controls"><button id="zoomOut" class="icon-button" aria-label="缩小" data-icon="minus"></button><button id="zoomLabel" class="zoom-value" title="适合宽度">适宽</button><button id="zoomIn" class="icon-button" aria-label="放大" data-icon="plus"></button><span class="toolbar-divider"></span><button id="rotateButton" class="icon-button" title="顺时针旋转页面" aria-label="旋转页面" data-icon="rotate"></button></div>
-      </div>
+        <div class="zoom-controls"><button id="zoomOut" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="缩小" data-tooltip="缩小" data-icon="minus"></button><button id="zoomLabel" class="btn zoom-value" data-variant="ghost" data-size="sm" data-tooltip="点击适合宽度">适宽</button><button id="zoomIn" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="放大" data-tooltip="放大" data-icon="plus"></button><div class="toolbar-divider"></div><button id="rotateButton" data-align="end" class="btn" data-variant="ghost" data-size="icon-sm" data-tooltip="顺时针旋转" aria-label="旋转页面" data-icon="rotate"></button></div>
+      </footer>
     </main>
     <aside class="notes-sidebar" id="notesSidebar" aria-label="我的批注">
-      <div class="notes-heading"><div><span class="eyebrow">THOUGHTS IN THE MARGIN</span><h1>我的批注 <span id="notesCount">0</span></h1></div><button class="icon-button" id="closeNotes" aria-label="关闭批注面板" data-icon="panel-right"></button></div>
-      <div class="notes-filter"><button id="allNotes" class="filter active">全部页面</button><button id="currentNotes" class="filter">当前页</button><span id="filteredCount"></span></div>
+      <div class="notes-heading"><div class="notes-title"><span data-icon="notebook"></span><h1>我的批注</h1><span id="notesCount" class="badge" data-variant="secondary">0</span></div><button class="btn" data-variant="ghost" data-size="icon-sm" id="closeNotes" aria-label="关闭批注面板" data-tooltip="收起批注" data-side="left" data-icon="panel-right"></button></div>
+      <p class="notes-subtitle">每一次停顿，都是思考的开始。</p>
+      <div class="notes-filter"><div class="filter-group" role="group" aria-label="批注范围"><button id="allNotes" class="btn filter active" data-variant="ghost" data-size="sm" aria-pressed="true">全部页面</button><button id="currentNotes" class="btn filter" data-variant="ghost" data-size="sm" aria-pressed="false">当前页</button></div><span id="filteredCount"></span></div>
       <div id="notesList" class="notes-list"></div>
-      <div class="notes-bottom"><span data-icon="sparkle"></span><p>读过的文字，留下自己的回响。</p></div>
+      <div class="notes-bottom"><span data-icon="lock"></span><p>笔记自动保存在当前浏览器</p></div>
     </aside>
   </div>
-  <div class="selection-menu" id="selectionMenu" hidden><button id="selectionHighlight"><span data-icon="highlight"></span>高亮</button><span></span><button id="selectionNote"><span data-icon="comment"></span>批注</button></div>
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
-  <div id="dropOverlay" class="drop-overlay" hidden><div><span data-icon="folder"></span><h2>把 PDF 放在这里</h2><p>打开文档，开始你的阅读</p></div></div>
-  <dialog id="noteDialog" class="note-dialog"><form id="noteForm"><div class="dialog-heading"><h2 id="noteDialogTitle">写下你的想法</h2><button type="button" class="icon-button" id="cancelNoteX" aria-label="关闭批注编辑" data-icon="close"></button></div><p id="noteLocation" class="dialog-subtitle"></p><blockquote id="noteQuote" hidden></blockquote><textarea id="noteText" placeholder="这个地方，让你想到了什么？" rows="6" maxlength="20000" aria-label="批注内容" required></textarea><div class="dialog-bottom"><span>⌘ / Ctrl + Enter 保存</span><button type="button" class="secondary-button" id="cancelNote">取消</button><button class="primary-button" type="submit">保存批注</button></div></form></dialog>
-  <dialog id="helpDialog" class="help-dialog"><div class="dialog-heading"><h2>给阅读留一点空白</h2><button id="closeHelp" class="icon-button" aria-label="关闭使用说明" data-icon="close"></button></div><p class="dialog-subtitle">在空白处，写下你自己的理解。</p><div class="help-items"><div><kbd>V</kbd><p><strong>选择文字</strong><span>拖动选择文字，再点击浮动菜单添加高亮或批注。</span></p></div><div><kbd>H</kbd><p><strong>文字高亮</strong><span>选中即高亮。扫描版可切换画笔，在页面上直接标记。</span></p></div><div><kbd>D</kbd><p><strong>自由涂鸦</strong><span>用鼠标、触控笔或手指画线、圈重点；支持颜色和粗细。</span></p></div><div><kbd>N</kbd><p><strong>文字批注</strong><span>点击页面任意位置，写下想法；在右侧查看、编辑和删除。</span></p></div><div><kbd>E</kbd><p><strong>删除标注</strong><span>点击一条标注即可删除。⌘ / Ctrl + Z 可以撤销。</span></p></div></div><div class="local-info"><span data-icon="lock"></span><p>PDF 和笔记只保存在当前浏览器，PDF 原件不会改动。清除网站数据会删除本地笔记；目前不提供跨设备同步、导入或导出。</p></div><button id="helpDone" class="primary-button">开始阅读</button></dialog>
-  <dialog id="passwordDialog" class="password-dialog"><form id="passwordForm"><h2>这份 PDF 需要密码</h2><p id="passwordHint">输入文档密码后继续阅读。</p><input id="pdfPassword" type="password" autocomplete="off" placeholder="文档密码" aria-label="PDF 文档密码" required><div class="dialog-bottom"><button id="cancelPassword" class="secondary-button" type="button">取消</button><button class="primary-button" type="submit">打开文档</button></div></form></dialog>
+  <div class="card palette-popover" id="colorPopover" popover="auto" aria-label="颜色与笔触"><div class="palette-heading"><span>标注颜色</span><span id="colorName">暖黄</span></div><div class="colors" id="colors" role="group" aria-label="标注颜色"></div><div class="pen-width" id="penWidthWrap" hidden><label for="penWidth">画笔粗细 <span><span id="penWidthLabel">2</span> pt</span></label><input type="range" id="penWidth" min="1" max="8" value="2" aria-label="画笔粗细"></div></div>
+  <div class="selection-menu" id="selectionMenu" hidden><button class="btn" data-variant="ghost" data-size="sm" id="selectionHighlight"><span data-icon="highlight"></span>高亮</button><span class="toolbar-divider"></span><button class="btn" data-variant="ghost" data-size="sm" id="selectionNote"><span data-icon="comment"></span>批注</button></div>
+  <div class="reader-toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div id="dropOverlay" class="drop-overlay" hidden><div><span data-icon="folder"></span><h2>把 PDF 放在这里</h2><p>文档只会在你的浏览器中打开</p></div></div>
+  <dialog id="noteDialog" class="dialog note-dialog" aria-labelledby="noteDialogTitle" aria-describedby="noteLocation"><div class="modal-content"><header><div class="modal-icon" data-icon="comment"></div><h2 id="noteDialogTitle">写下你的想法</h2><p id="noteLocation"></p></header><form id="noteForm"><section><blockquote id="noteQuote" hidden></blockquote><label class="label" for="noteText">你的批注</label><textarea class="textarea" id="noteText" placeholder="这个地方，让你想到了什么？" rows="6" maxlength="20000" aria-label="批注内容" required></textarea><div class="editor-meta"><span>⌘ / Ctrl + Enter 保存</span><span id="noteCharCount">0 / 20,000</span></div></section><footer><button type="button" class="btn" data-variant="outline" id="cancelNote">取消</button><button class="btn" type="submit"><span data-icon="check"></span>保存批注</button></footer></form><button type="button" class="btn" data-variant="ghost" data-size="icon-sm" id="cancelNoteX" aria-label="关闭批注编辑" data-icon="close"></button></div></dialog>
+  <dialog id="helpDialog" class="dialog help-dialog" aria-labelledby="helpTitle"><div class="modal-content"><header><div class="modal-icon" data-icon="keyboard"></div><h2 id="helpTitle">自在阅读，随手记录</h2><p>几个简单的操作，留下自己的理解。</p></header><section><div class="help-items"><div><span data-icon="cursor"></span><p><strong>选择文字</strong><span>选中文字，再通过浮动菜单高亮或批注。</span></p><kbd class="kbd">V</kbd></div><div><span data-icon="highlight"></span><p><strong>文字高亮</strong><span>拖动选中文字，松开即可高亮。</span></p><kbd class="kbd">H</kbd></div><div><span data-icon="pen"></span><p><strong>自由画笔</strong><span>画线、圈重点，支持颜色和粗细调整。</span></p><kbd class="kbd">D</kbd></div><div><span data-icon="comment"></span><p><strong>文字批注</strong><span>点击页面写下想法，右侧集中查看。</span></p><kbd class="kbd">N</kbd></div><div><span data-icon="eraser"></span><p><strong>删除标注</strong><span>点击标注即可删除，⌘ / Ctrl + Z 撤销。</span></p><kbd class="kbd">E</kbd></div></div><div class="local-info"><span data-icon="lock"></span><p>笔记只保存在当前浏览器，PDF 原件不会改写。清除网站数据会删除笔记。本版暂不提供跨设备同步与笔记导入导出。</p></div></section><footer><button id="helpDone" class="btn">开始阅读<span data-icon="chevron-right"></span></button></footer><button id="closeHelp" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="关闭使用说明" data-icon="close"></button></div></dialog>
+  <dialog id="passwordDialog" class="dialog password-dialog" aria-labelledby="passwordTitle"><div class="modal-content"><header><div class="modal-icon" data-icon="lock"></div><h2 id="passwordTitle">这份 PDF 需要密码</h2><p id="passwordHint">输入文档密码后继续阅读。</p></header><form id="passwordForm"><section><label class="label" for="pdfPassword">文档密码</label><input class="input" id="pdfPassword" type="password" autocomplete="off" placeholder="输入密码" aria-label="PDF 文档密码" required></section><footer><button id="cancelPassword" class="btn" data-variant="outline" type="button">取消</button><button class="btn" type="submit">打开文档</button></footer></form></div></dialog>
   <script type="module" src="./app.mjs"></script>
 </body>
 </html>

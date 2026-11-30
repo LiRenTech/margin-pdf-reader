@@ -1,10 +1,10 @@
 # 阅间 · PDF 阅读与批注
 
-一个纯前端 PDF 阅读器原型，用于先体验阅读、高亮、自由涂鸦和文字批注。使用原生 HTML、CSS、JavaScript 和固定版本的 PDF.js，没有账户系统、后端数据库或云端上传。
+一个纯前端 PDF 阅读器原型，用于先体验阅读、高亮、自由涂鸦和文字批注。使用原生 HTML、CSS、JavaScript、PDF.js、Basecoat UI 和 Lucide 图标，没有账户系统、后端数据库或云端上传。
 
 ## 本地运行
 
-项目已经包含运行所需的 PDF.js 文件，无需安装依赖即可预览：
+项目已经包含全部运行资源（PDF.js、Basecoat UI 和 Lucide），无需安装依赖或构建即可预览：
 
 ```sh
 node scripts/serve.mjs
@@ -26,6 +26,9 @@ node scripts/serve.mjs
 - 批注编辑框内 `⌘/Ctrl + Enter` 保存。
 - 左侧支持缩略图和 PDF 目录，底部支持页码跳转、缩放和旋转。
 - 右侧可按当前页筛选批注，点击卡片定位到页面，支持编辑和删除。
+- 点击工具栏色块选择颜色；画笔模式下还能调整线宽。
+- 顶栏“专注阅读”可同时收起两侧栏，再次点击恢复原布局。窄屏下侧栏以抽屉显示。
+- 页面 / 目录标签页支持方向键切换，图标按钮提供说明提示。
 
 ## 当前数据行为
 
@@ -39,24 +42,35 @@ PDF 原件不被改写。笔记独立保存在当前网站来源下的 IndexedDB
 
 ## 部署到静态托管
 
-`dist/` 是完整的静态网站，包含 HTML、CSS、JS、PDF.js Worker、字体资源和示例 PDF。所有资源均使用相对路径，支持 GitHub Pages 的仓库子路径。
+`dist/` 是完整的静态网站，包含 HTML、CSS、原生 ES Modules、PDF.js Worker、字体资源、UI 库、Lucide 图标和示例 PDF。所有资源均使用相对路径，支持 GitHub Pages 的仓库子路径。
 
-部署到 GitHub Pages 时，将 `dist/` 内的内容作为发布目录：可以复制到仓库的 `docs/` 目录后选择该目录作为 Pages 来源，也可以由自己的 Actions 工作流上传 `dist/`。不需要运行 Node.js 后端。GitHub Pages 的具体用途与额度以其现行规则为准。
+部署到 GitHub Pages 时，将 `dist/` 内的内容作为发布目录：可以复制到仓库的 `docs/` 目录后选择该目录作为 Pages 来源，也可以由自己的 Actions 工作流上传 `dist/`。不需要 Node.js 后端、React、打包器或运行时 CDN。`.mjs` 是浏览器原生 JavaScript 模块文件；不要改名或只上传 `index.html`，请保留整个 `dist/` 的文件结构。本项目不包含自动部署工作流。
 
 ## 开发和验证
 
 ```sh
 npm ci
-npm run vendor  # 仅在重新安装或更新 PDF.js 后需要
+npm run vendor  # 重新生成本地 PDF.js / Basecoat / Lucide 资源
 npm test
 ```
 
 - `dist/app.mjs`：阅读器、文本选区、绘图、侧栏与交互。
 - `dist/core.mjs`：坐标转换、标注命中、历史记录与 IndexedDB。
-- `dist/style.css`：桌面三栏和窄屏抽屉布局。
+- `dist/style.css`：Basecoat 主题、桌面三栏和窄屏抽屉布局。
+- `dist/icons.mjs`：Lucide 图标映射，按需加载本地图标模块。
 - `scripts/create-demo.py`：生成内置示例 PDF，需要 Python 的 ReportLab。
 - `tests/core.test.mjs`：撤销/重做、旋转坐标映射、标注命中测试。
 
-PDF.js 固定为 `6.5.438`，许可证在 `dist/vendor/PDFJS-LICENSE.txt`。示例文档为本项目原创内容。
+## UI 选型与许可证
+
+- [Basecoat UI](https://basecoatui.com/installation/) `1.3.0`：采用已编译的 CSS 与原生标签页脚本，按钮、输入框、弹窗、卡片和提示统一使用其组件样式。无需在部署时运行 Tailwind 或引入 React。许可证在 `dist/vendor/basecoat/LICENSE.md`。
+- [Lucide](https://lucide.dev/guide/packages/lucide) `1.84.0`：界面、批注标记与网站图标均使用 Lucide 图形。只保留使用到的原生 ES Modules，许可证在 `dist/vendor/lucide/LICENSE`。
+- PDF.js `6.5.438`：许可证在 `dist/vendor/PDFJS-LICENSE.txt`。示例 PDF 为本项目原创内容。
+
+0.2.0 调整了字体、间距、工具栏分组、颜色与线宽弹层、批注卡片、编辑弹窗和手机抽屉；新增专注阅读与批注字数提示。沿用原有 IndexedDB 数据格式。
+
+请使用支持原生 ES Modules、Popover、Dialog 和 IndexedDB 的现代浏览器。本版没有为旧浏览器提供兼容垫片。
 
 已在浏览器实际验证：英文与中文 PDF 打开、文字高亮、选区引用批注、画笔、批注编辑、翻页筛选、刷新恢复、缩放和旋转后的标注对齐，以及 390px 窄屏布局。复杂 PDF、触控笔压感与超大文档仍需要更多真实样本验证。
+
+本次 UI 回归验证通过：Basecoat 标签页方向键、专注模式、颜色与线宽弹层、文字高亮、画笔、批注快捷键保存、撤销、刷新恢复，以及 390 × 844 窄屏阅读与批注弹窗。已在本地模拟 `/yuejian-reader/` 仓库子路径，确认 PDF 与静态 UI 资源能够正常加载；没有执行线上部署。
