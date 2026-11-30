@@ -13,7 +13,7 @@ for (const file of ['basecoat.min.js', 'tabs.min.js']) await copyFile(`node_modu
 await copyFile('node_modules/basecoat-css/LICENSE.md', `${target}/basecoat/LICENSE.md`);
 
 // Vendor only the Lucide modules used in this app. Native ES modules need no bundler.
-const iconNames = ['book-open', 'folder-open', 'mouse-pointer-2', 'highlighter', 'pen-line', 'message-square-text', 'eraser', 'panel-left', 'panel-right', 'undo-2', 'redo-2', 'chevron-left', 'chevron-right', 'plus', 'minus', 'rotate-cw', 'shield-check', 'sparkles', 'circle-question-mark', 'x', 'file-text', 'check', 'chevron-down', 'maximize-2', 'minimize-2', 'arrow-up-right', 'trash', 'notebook-pen', 'keyboard', 'check-check', 'loader-circle', 'layout-grid', 'list-tree', 'pencil'];
+const iconNames = ['book-open', 'folder-open', 'mouse-pointer-2', 'highlighter', 'pen-line', 'message-square-text', 'eraser', 'panel-left', 'panel-right', 'undo-2', 'redo-2', 'chevron-left', 'chevron-right', 'plus', 'minus', 'rotate-cw', 'shield-check', 'sparkles', 'circle-question-mark', 'x', 'file-text', 'check', 'chevron-down', 'maximize-2', 'minimize-2', 'arrow-up-right', 'trash', 'notebook-pen', 'keyboard', 'check-check', 'loader-circle', 'layout-grid', 'list-tree', 'pencil', 'sun', 'moon', 'monitor'];
 await mkdir(`${target}/lucide/icons`, { recursive: true });
 for (const name of ['createElement', 'defaultAttributes', ...iconNames.map(n => `icons/${n}`)]) {
   const source = await readFile(`node_modules/lucide/dist/esm/${name}.mjs`, 'utf8');

@@ -29,6 +29,7 @@ node scripts/serve.mjs
 - 点击工具栏色块选择颜色；画笔模式下还能调整线宽。
 - 顶栏“专注阅读”可同时收起两侧栏，再次点击恢复原布局。窄屏下侧栏以抽屉显示。
 - 页面 / 目录标签页支持方向键切换，图标按钮提供说明提示。
+- 顶栏太阳 / 月亮图标可选择浅色、深色或跟随系统；默认跟随系统并记住手动选择。主题只改变界面，PDF 页面及标注颜色保持原样。
 
 ## 当前数据行为
 
@@ -65,6 +66,7 @@ npm test
 - `dist/app.mjs`：阅读器、文本选区、绘图、侧栏与交互。
 - `dist/core.mjs`：坐标转换、标注命中、历史记录与 IndexedDB。
 - `dist/style.css`：Basecoat 主题、桌面三栏和窄屏抽屉布局。
+- `dist/theme.js` / `dist/theme.css`：首次绘制前应用主题、记住偏好及深色界面配色。
 - `dist/icons.mjs`：Lucide 图标映射，按需加载本地图标模块。
 - `scripts/create-demo.py`：生成内置示例 PDF，需要 Python 的 ReportLab。
 - `tests/core.test.mjs`：撤销/重做、旋转坐标映射、标注命中测试。

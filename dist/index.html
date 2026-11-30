@@ -5,10 +5,12 @@
   <meta name="theme-color" content="#f8faf9">
   <meta name="description" content="阅间，给阅读留一点自己的思考。在浏览器中打开 PDF，高亮、涂鸦与批注。">
   <title>阅间 · PDF 阅读与批注</title>
+  <script src="./theme.js"></script>
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="stylesheet" href="./vendor/basecoat/basecoat.min.css">
   <link rel="stylesheet" href="./vendor/pdf_viewer.css">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./theme.css">
   <script src="./vendor/basecoat/basecoat.min.js" defer></script>
   <script src="./vendor/basecoat/tabs.min.js" defer></script>
 </head>
@@ -20,6 +22,7 @@
     <div class="header-actions">
       <span id="saveStatus" class="save-status" data-tooltip="笔记保存在当前浏览器" data-side="bottom"><span data-icon="saved"></span><span>本地保存</span></span>
       <button class="btn" data-variant="ghost" data-size="icon" id="focusButton" data-tooltip="专注阅读" data-side="bottom" aria-label="专注阅读" aria-pressed="false"><span data-icon="expand"></span></button>
+      <button class="btn" data-variant="ghost" data-size="icon" id="themeButton" popovertarget="themePopover" data-tooltip="外观设置" data-side="bottom" aria-label="外观设置" aria-controls="themePopover" aria-expanded="false"><span data-icon="moon"></span></button>
       <button class="btn help-button" data-variant="ghost" data-size="icon" id="helpButton" data-tooltip="使用说明与快捷键" data-side="bottom" aria-label="使用说明" data-icon="help"></button>
       <button class="btn" id="openButton"><span data-icon="folder"></span><span>打开 PDF</span></button>
     </div>
@@ -67,6 +70,15 @@
       <div id="notesList" class="notes-list"></div>
       <div class="notes-bottom"><span data-icon="lock"></span><p>笔记自动保存在当前浏览器</p></div>
     </aside>
+  </div>
+  <div class="card theme-popover" id="themePopover" popover="auto" aria-labelledby="themeHeading">
+    <p id="themeHeading" class="theme-heading">外观</p>
+    <div class="theme-options" role="group" aria-label="界面主题">
+      <button class="btn" data-variant="ghost" data-theme-value="light" aria-pressed="false"><span data-icon="sun"></span><span>浅色</span><span class="theme-check" data-icon="check"></span></button>
+      <button class="btn" data-variant="ghost" data-theme-value="dark" aria-pressed="false"><span data-icon="moon"></span><span>深色</span><span class="theme-check" data-icon="check"></span></button>
+      <button class="btn" data-variant="ghost" data-theme-value="system" aria-pressed="true"><span data-icon="monitor"></span><span>跟随系统</span><span class="theme-check" data-icon="check"></span></button>
+    </div>
+    <p class="theme-caption">PDF 页面保留原始颜色</p>
   </div>
   <div class="card palette-popover" id="colorPopover" popover="auto" aria-label="颜色与笔触"><div class="palette-heading"><span>标注颜色</span><span id="colorName">暖黄</span></div><div class="colors" id="colors" role="group" aria-label="标注颜色"></div><div class="pen-width" id="penWidthWrap" hidden><label for="penWidth">画笔粗细 <span><span id="penWidthLabel">2</span> pt</span></label><input type="range" id="penWidth" min="1" max="8" value="2" aria-label="画笔粗细"></div></div>
   <div class="selection-menu" id="selectionMenu" hidden><button class="btn" data-variant="ghost" data-size="sm" id="selectionHighlight"><span data-icon="highlight"></span>高亮</button><span class="toolbar-divider"></span><button class="btn" data-variant="ghost" data-size="sm" id="selectionNote"><span data-icon="comment"></span>批注</button></div>

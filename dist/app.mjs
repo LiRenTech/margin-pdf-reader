@@ -6,6 +6,33 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
+// The early theme script owns the preference; this module supplies its controls.
+function syncThemeControls() {
+  const {theme, themePreference} = document.documentElement.dataset;
+  const label = {light:'浅色', dark:'深色', system:'跟随系统'}[themePreference];
+  $('themeButton').innerHTML = icon(theme === 'dark' ? 'moon' : 'sun');
+  $('themeButton').dataset.tooltip = `外观设置 · ${label}`;
+  document.querySelectorAll('[data-theme-value]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.themeValue === themePreference)));
+}
+function positionThemeMenu() {
+  const rect = $('themeButton').getBoundingClientRect(), menu = $('themePopover');
+  menu.style.left = `${clamp(rect.right-menu.offsetWidth, 8, innerWidth-menu.offsetWidth-8)}px`;
+  menu.style.top = `${rect.bottom+10}px`;
+}
+$('themePopover').addEventListener('toggle', event => {
+  $('themeButton').setAttribute('aria-expanded', String(event.newState === 'open'));
+  if (event.newState === 'open') positionThemeMenu();
+});
+$('themePopover').addEventListener('click', event => {
+  const button = event.target.closest('[data-theme-value]');
+  if (!button) return;
+  document.dispatchEvent(new CustomEvent('reader:theme-select', {detail:button.dataset.themeValue}));
+  $('themePopover').hidePopover();
+  $('themeButton').focus();
+});
+window.addEventListener('resize', () => { if ($('themePopover').matches(':popover-open')) positionThemeMenu(); });
+document.addEventListener('reader:themechange', syncThemeControls);
+syncThemeControls();
 const storage = new LocalStore();
 let storageOK = true;
 storage.ready.catch(() => { storageOK = false; saveStatus('error'); });
@@ -284,7 +311,7 @@ document.addEventListener('keyup',e=>{if(e.shiftKey)captureSelection();});
 document.addEventListener('selectionchange',()=>{if(window.getSelection()?.isCollapsed)$('selectionMenu').hidden=true;});
 $('helpButton').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();$('helpDone').onclick=()=>$('helpDialog').close();
 document.addEventListener('keydown',e=>{
-  if(e.defaultPrevented||e.target.closest('input,textarea,[contenteditable="true"],[role="tablist"]')||document.querySelector('dialog[open]'))return;
+  if(e.defaultPrevented||$('themePopover').matches(':popover-open')||e.target.closest('input,textarea,[contenteditable="true"],[role="tablist"]')||document.querySelector('dialog[open]'))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo();return;}
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='y'){e.preventDefault();redo();return;}
   if(e.metaKey||e.ctrlKey||e.altKey)return;

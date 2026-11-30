@@ -1,0 +1,111 @@
+/* Theme controls use the same Basecoat tokens in both appearances. */
+.theme-popover {
+  position:fixed; inset:auto; margin:0; width:192px; padding:8px;
+  background:var(--popover); color:var(--popover-foreground);
+  border:1px solid var(--border); border-radius:11px;
+  box-shadow:0 10px 35px #12201924; z-index:80;
+}
+.theme-popover:not(:popover-open) { display:none }
+.theme-popover:popover-open { display:block }
+.theme-heading { padding:5px 9px 8px; font-size:11px; font-weight:600; color:var(--muted-foreground) }
+.theme-options { display:flex; flex-direction:column; gap:3px }
+.theme-options .btn { justify-content:flex-start; width:100%; height:37px; padding:0 10px; gap:10px; font-size:12px }
+.theme-options .btn[aria-pressed=true] { background:var(--accent); color:var(--accent-foreground) }
+.theme-options .reader-icon { width:16px; height:16px }
+.theme-check { margin-left:auto; visibility:hidden }
+.theme-options [aria-pressed=true] .theme-check { visibility:visible }
+.theme-caption { padding:10px 9px 4px; margin-top:7px; border-top:1px solid var(--border); font-size:10px; line-height:1.6; color:var(--muted-foreground) }
+#themeButton[aria-expanded=true]::before { display:none }
+@media(max-width:590px) {
+  .header-actions #themeButton { width:30px; height:33px }
+  .header-actions #themeButton svg { width:17px; height:17px }
+}
+
+/* Keep PDF canvases, thumbnails and annotation pigments faithful to the file. */
+.pdf-page, .thumbnail-paper { color-scheme:light }
+
+:root.dark {
+  --background:#16211c; --foreground:#e4ece6;
+  --card:#1d2a23; --card-foreground:#e4ece6;
+  --popover:#213027; --popover-foreground:#e4ece6;
+  --primary:#a3ccaf; --primary-foreground:#172c1f;
+  --secondary:#293b30; --secondary-foreground:#c9dfd0;
+  --muted:#213128; --muted-foreground:#a2b3a8;
+  --accent:#30483a; --accent-foreground:#d4eadb;
+  --destructive:#ed9992; --border:#34463b; --input:#42594a; --ring:#8db89b;
+  --reader-surface:#1a271f; --reader-canvas:#0f1913;
+  --reader-soft:#223229; --reader-subtle:#8fa296;
+}
+.dark .app-header, .dark .reader-toolbar, .dark .reader-footer { background:var(--reader-surface) }
+.dark .brand-mark { background:#365e4a }
+.dark .page-sidebar, .dark .notes-sidebar { background:var(--background) }
+.dark .reader-scroll { background:var(--reader-canvas); scrollbar-color:#4a6051 transparent }
+.dark .document-bar { background:#1b2921; border-color:var(--border); color:var(--muted-foreground) }
+.dark .tool-group { background:var(--reader-soft); border-color:var(--border) }
+.dark .navigation-tabs>nav[role=tablist], .dark .filter-group { background:var(--reader-soft) }
+.dark .navigation-tabs>nav>[role=tab][aria-selected=true],
+.dark .tool-button.btn.active, .dark .filter.btn.active {
+  background:var(--accent); color:var(--accent-foreground); border-color:#4d6b57; box-shadow:0 1px 3px #0002;
+}
+.dark .tool-button[data-tool=highlight].active { background:#453c24; color:#f1dc94; border-color:#74643a }
+.dark .btn[data-variant=ghost] { color:var(--muted-foreground) }
+.dark .btn[data-variant=ghost]:hover { color:var(--foreground) }
+.dark .btn[aria-pressed=true]:not(.tool-button) { color:var(--primary) }
+.dark .theme-options .btn[aria-pressed=true] { color:var(--accent-foreground) }
+.dark .tool-button.active, .dark .tool-button.active:hover { color:var(--accent-foreground) }
+.dark .tool-button[data-tool=highlight].active:hover { color:#f1dc94 }
+.dark .brand small, .dark .document-icon, .dark .document-subtitle,
+.dark .sidebar-bottom, .dark .sidebar-bottom small, .dark .outline-list button,
+.dark .outline-empty, .dark .hint-icon svg, .dark .document-bar .btn,
+.dark .reader-footer, .dark .page-controls label, .dark .zoom-value.btn,
+.dark .footer-caption, .dark .notes-subtitle, .dark .notes-filter>span,
+.dark .notes-heading>.btn, .dark .notes-bottom, .dark .thumbnail-label { color:var(--muted-foreground) }
+.dark .notes-title>span:first-child, .dark .save-status { color:#a9c5b2 }
+.dark .save-status.error { color:var(--destructive) }
+.dark .save-status.saving { color:#ddc58d }
+.dark .thumbnail-list, .dark .notes-list { scrollbar-color:#4a6051 transparent }
+.dark .thumbnail-paper { border-color:#536b5b; box-shadow:0 3px 8px #0003 }
+.dark .thumbnail-item.active .thumbnail-paper { border-color:var(--primary); box-shadow:0 0 0 3px #344e3e }
+.dark .thumbnail-item:hover .thumbnail-paper { border-color:#bfdfc8; box-shadow:0 0 0 3px #2c4234 }
+.dark .thumbnail-item.active .thumbnail-label { color:var(--primary) }
+.dark .page-controls .input { background:var(--reader-soft); color:var(--foreground); border-color:var(--input) }
+.dark .notes-title .badge { background:var(--accent); color:var(--accent-foreground) }
+.dark .note-card.card { background:var(--card); border-color:var(--border); box-shadow:0 2px 5px #0002 }
+.dark .note-card:hover { border-color:#65866f; box-shadow:0 4px 14px #0002 }
+.dark .note-card.selected { border-color:#9bbba5; box-shadow:0 0 0 2px #344e3e }
+.dark .card-top, .dark .card-page { color:#a6b9ac }
+.dark .card-text, .dark .note-card blockquote { color:#d2e0d6 }
+.dark .card-bottom { background:#19271f; border-color:var(--border); color:var(--reader-subtle) }
+.dark .card-bottom .btn { color:#b2c8b9 }
+.dark .card-bottom .delete-note:hover { background:#482c2b; color:var(--destructive) }
+.dark .draw-preview polyline { stroke:var(--note-color) }
+.dark .empty-illustration { background:var(--reader-soft); border-color:var(--border); box-shadow:none }
+.dark .empty-illustration svg { color:#a7c8b0 }
+.dark .empty-notes strong { color:#c4ddcc }
+.dark .empty-notes p { color:var(--muted-foreground) }
+.dark .empty-notes .btn { background:var(--reader-soft); color:#bdd8c6; border-color:var(--input) }
+.dark .palette-popover, .dark .selection-menu { background:var(--popover); border-color:var(--border); box-shadow:0 10px 35px #0005 }
+.dark .palette-heading { color:var(--foreground) }
+.dark .palette-heading span:last-child, .dark .pen-width label, .dark .pen-width label>span { color:var(--muted-foreground) }
+.dark .color-button.active { box-shadow:0 0 0 2px var(--popover),0 0 0 3px #a7c8b0 }
+.dark .reader-toast { background:var(--popover); border-color:var(--border); color:var(--foreground); box-shadow:0 6px 30px #0005 }
+.dark .reader-toast svg { color:var(--primary) }
+.dark .loading-cover { background:#0f1913f2; color:var(--muted-foreground) }
+.dark .page-error { color:#993c32 }
+.dark .drop-overlay { background:#17271ef5; border-color:#93bd9f }
+.dark .drop-overlay svg { color:var(--primary) }
+.dark .drop-overlay p { color:var(--muted-foreground) }
+.dark dialog.dialog .modal-content { background:var(--card); border-color:var(--border); box-shadow:0 24px 80px #0007 }
+.dark .dialog::backdrop { background:#040b08a6 }
+.dark .dialog .modal-icon { background:var(--accent); border-color:var(--input); color:#badbc5 }
+.dark .dialog h2 { color:var(--foreground) }
+.dark .dialog header p, .dark .dialog .modal-content>button, .dark .dialog form .label,
+.dark .editor-meta, .dark .help-items p span { color:var(--muted-foreground) }
+.dark .dialog form footer { border-color:var(--border) }
+.dark .note-dialog blockquote { background:var(--reader-soft); color:#ccd9ce; border-left-color:#c4b170 }
+.dark .note-dialog .textarea, .dark .password-dialog .input { background:var(--background); color:var(--foreground); border-color:var(--input) }
+.dark .note-dialog .textarea::placeholder, .dark .password-dialog .input::placeholder { color:var(--reader-subtle) }
+.dark .help-items strong, .dark .help-items>div>span { color:#c1d9c9 }
+.dark .help-items .kbd { background:var(--reader-soft); color:#b4cdbd; border-color:var(--input); box-shadow:0 1px 1px #0003 }
+.dark .local-info { background:var(--reader-soft); border-color:var(--border) }
+.dark .local-info svg, .dark .local-info p { color:var(--muted-foreground) }
