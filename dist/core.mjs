@@ -1,8 +1,9 @@
+// Preserve stored color IDs so existing annotations keep their palette association.
 export const PALETTE = [
-  { id: 'yellow', label: '暖黄', fill: '#f5ce54', ink: '#aa750c' },
-  { id: 'green', label: '鼠尾草绿', fill: '#94c7a0', ink: '#388363' },
-  { id: 'pink', label: '玫瑰粉', fill: '#f0a3b5', ink: '#bd5473' },
-  { id: 'blue', label: '雾蓝', fill: '#8ebde9', ink: '#427fc1' },
+  { id: 'yellow', label: '浅灰', fill: '#cccccc', ink: '#737373' },
+  { id: 'green', label: '银灰', fill: '#aaaaaa', ink: '#525252' },
+  { id: 'pink', label: '石墨灰', fill: '#888888', ink: '#404040' },
+  { id: 'blue', label: '炭灰', fill: '#666666', ink: '#262626' },
 ];
 export const colorFor = id => PALETTE.find(c => c.id === id) || PALETTE[0];
 export const clone = value => structuredClone(value);

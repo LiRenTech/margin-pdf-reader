@@ -15,7 +15,7 @@
     root.dataset.themePreference = preference;
     root.classList.toggle('dark', resolved === 'dark');
     root.style.colorScheme = resolved;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#16211c' : '#f8faf9');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#171717' : '#fafafa');
     document.dispatchEvent(new CustomEvent('reader:themechange'));
   }
   document.addEventListener('reader:theme-select', event => {
