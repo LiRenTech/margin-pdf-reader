@@ -75,11 +75,11 @@ npm test
 
 - [Basecoat UI](https://basecoatui.com/installation/) `1.3.0`：采用已编译的 CSS 与原生标签页脚本，按钮、输入框、弹窗、卡片和提示统一使用其组件样式。无需在部署时运行 Tailwind 或引入 React。许可证在 `dist/vendor/basecoat/LICENSE.md`。
 - [Lucide](https://lucide.dev/guide/packages/lucide) `1.84.0`：界面、批注标记与网站图标均使用 Lucide 图形。只保留使用到的原生 ES Modules，许可证在 `dist/vendor/lucide/LICENSE`。
-- PDF.js `6.5.438`：许可证在 `dist/vendor/PDFJS-LICENSE.txt`。示例 PDF 为本项目原创内容。
+- PDF.js `6.5.438`：主库和 Worker 均使用官方 `legacy` 构建，包含 `Map.getOrInsertComputed` 等 API 的兼容补丁，避免部分 iPad Safari 在渲染时因缺少这些 API 而白屏。许可证在 `dist/vendor/PDFJS-LICENSE.txt`。示例 PDF 为本项目原创内容。
 
 0.2.0 调整了字体、间距、工具栏分组、颜色与线宽弹层、批注卡片、编辑弹窗和手机抽屉；新增专注阅读与批注字数提示。沿用原有 IndexedDB 数据格式。
 
-请使用支持原生 ES Modules、Popover、Dialog 和 IndexedDB 的现代浏览器。本版没有为旧浏览器提供兼容垫片。
+请使用支持原生 ES Modules、Popover、Dialog 和 IndexedDB 的浏览器。PDF.js 使用自带兼容补丁的 `legacy` 构建；这不代表整个应用支持所有旧版浏览器。
 
 已在浏览器实际验证：英文与中文 PDF 打开、文字高亮、选区引用批注、画笔、批注编辑、翻页筛选、刷新恢复、缩放和旋转后的标注对齐，以及 390px 窄屏布局。复杂 PDF、触控笔压感与超大文档仍需要更多真实样本验证。
 

@@ -3,7 +3,9 @@ import { resolve } from 'node:path';
 const source = resolve('node_modules/pdfjs-dist');
 const target = resolve('dist/vendor');
 await mkdir(target, { recursive: true });
-for (const file of ['pdf.mjs', 'pdf.worker.mjs']) await copyFile(`${source}/build/${file}`, `${target}/${file}`);
+// Both realms need PDF.js's compatibility polyfills (e.g. Map.getOrInsertComputed
+// on iPad Safari). Keep the display library and worker on the same legacy build.
+for (const file of ['pdf.mjs', 'pdf.worker.mjs']) await copyFile(`${source}/legacy/build/${file}`, `${target}/${file}`);
 for (const folder of ['cmaps', 'standard_fonts', 'wasm']) await cp(`${source}/${folder}`, `${target}/${folder}`, { recursive: true });
 await copyFile(`${source}/web/pdf_viewer.css`, `${target}/pdf_viewer.css`);
 await copyFile(`${source}/LICENSE`, `${target}/PDFJS-LICENSE.txt`);
