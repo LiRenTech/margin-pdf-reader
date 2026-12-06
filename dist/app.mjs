@@ -1,10 +1,12 @@
 import { icon } from './icons.mjs';
+import { mergeHighlight, highlightPath } from './highlights.mjs';
+import { initEraser } from './eraser.mjs';
 import { watchInkPointer } from './ink-pointer.mjs';
 import { initAnnotationSidebar } from './annotation-sidebar.mjs';
 import { initBookmarks } from './bookmarks.mjs';
 import { initSidebarResize } from './sidebar-resize.mjs';
 import * as pdfjs from './vendor/pdf.mjs';
-import { PALETTE, INK_PALETTE, HIGHLIGHT_COLOR, colorFor, inkColorFor, annotationColorFor, isInk, inkPoints, horizontalLineEnd, clone, clamp, rectangleToQuad, quadToPoints, pathData, hitAnnotation, History, LocalStore } from './core.mjs';
+import { PALETTE, INK_PALETTE, HIGHLIGHT_COLOR, colorFor, inkColorFor, annotationColorFor, isInk, inkPoints, horizontalLineEnd, clone, clamp, rectangleToQuad, quadToPoints, pathData, History, LocalStore } from './core.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
@@ -75,6 +77,7 @@ let selectionData=null, draft=null, editingNote=null, toastTimer, observer, thum
 let renderActive=0, pendingRelayout=false;
 const toolIcons={select:'cursor',highlight:'highlight',draw:'pen',line:'minus',note:'comment',erase:'eraser'};
 const renderQueue = new Set();
+const eraser = initEraser({state,commit,onEnd:flushRelayout});
 const bookmarks = initBookmarks({state, persist, notify, preparePlacement:()=>setTool('select'), navigate:navigateBookmark, syncPanels});
 const annotationSidebar = initAnnotationSidebar({state, navigate:goToPage, focusAnnotation, editAnnotation, removeText:removeTextAnnotation, setTool, notify, syncPanels});
 function svgEl(name, attrs={}) { const el=document.createElementNS(SVG,name); Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el; }
@@ -90,8 +93,8 @@ async function persist() {
   catch { if(serial===saveSerial){notify('笔记未能保存：请检查浏览器存储空间。',5000);} }
 }
 function commit(change) { state.history.record(state.annotations); change(); state.selected=null; refreshAnnotations(); persist(); }
-function undo() { const notes=state.history.undo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
-function redo() { const notes=state.history.redo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
+function undo() { eraser.cancel();const notes=state.history.undo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
+function redo() { eraser.cancel();const notes=state.history.redo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
 function addAnnotation(annotation) { commit(()=>state.annotations.push({id:crypto.randomUUID(),color:state.color,createdAt:Date.now(),...annotation})); }
 function removeAnnotation(id) { commit(()=>state.annotations=state.annotations.filter(a=>a.id!==id)); }
 function removeTextAnnotation(note) {
@@ -100,7 +103,7 @@ function removeTextAnnotation(note) {
 }
 function setTool(tool) {
   if(!toolIcons[tool])return;
-  cancelDraft();bookmarks.cancelPlacement();
+  cancelDraft();eraser.cancel();bookmarks.cancelPlacement();
   state.tool=tool; document.body.classList.remove(...Object.keys(toolIcons).map(t=>`tool-${t}`)); document.body.classList.add(`tool-${tool}`);
   document.querySelectorAll('[data-tool]').forEach(b=>{b.classList.toggle('active',b.dataset.tool===tool);b.setAttribute('aria-pressed',String(b.dataset.tool===tool));});
   $('colorControl').hidden=!isInk(tool)&&tool!=='note';
@@ -126,7 +129,7 @@ function renderPalette() {
 async function hashBytes(bytes) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join(''); }
 async function openDocument(bytes,name,{demo=false}={}) {
   if(state.loading){notify('正在打开文档，请稍候');return;}
-  bookmarks.cancelPlacement();
+  bookmarks.cancelPlacement();eraser.cancel();
   state.loading=true; const request=++openSerial; $('loadingCover').hidden=false;$('loadingText').textContent='正在打开 PDF…';
   let loadingTask;
   try {
@@ -210,8 +213,9 @@ async function renderPage(view) {
     const text=el('div','textLayer');const svg=svgEl('svg',{'class':'annotation-layer','viewBox':`0 0 ${viewport.width} ${viewport.height}`});
     const highlightSvg=svgEl('svg',{'class':'annotation-layer highlight-layer','viewBox':`0 0 ${viewport.width} ${viewport.height}`});
     const inkSvg=svgEl('svg',{'class':'annotation-layer ink-layer','viewBox':`0 0 ${viewport.width} ${viewport.height}`});
+    const eraseSvg=svgEl('svg',{'class':'eraser-layer','viewBox':`0 0 ${viewport.width} ${viewport.height}`});
     const markers=el('div','note-markers'), bookmarkMarkers=el('div','bookmark-markers'), interaction=el('div','interaction-layer');
-    view.node.replaceChildren(canvas,svg,highlightSvg,inkSvg,text,markers,bookmarkMarkers,interaction);Object.assign(view,{svg,highlightSvg,inkSvg,markers,bookmarkMarkers,interaction});
+    view.node.replaceChildren(canvas,svg,highlightSvg,inkSvg,text,markers,bookmarkMarkers,eraseSvg,interaction);Object.assign(view,{svg,highlightSvg,inkSvg,eraseSvg,markers,bookmarkMarkers,interaction});
     view.renderTask=view.page.render({canvas,viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0]});
     await view.renderTask.promise;
     if(epoch!==state.epoch)return;
@@ -274,7 +278,7 @@ function onScroll(){
 }
 function relayout(){
   if(!state.pdf)return;
-  if(draft){pendingRelayout=true;return;}
+  if(draft||eraser.isActive()){pendingRelayout=true;return;}
   pendingRelayout=false;bookmarks.cancelPointer();clearSelection();const page=state.page;state.epoch++;renderQueue.clear();
   for(const v of state.views){v.renderTask?.cancel();v.textTask?.cancel();v.rendering=false;v.rendered=false;v.epoch=state.epoch;v.node.classList.remove('loaded');v.node.replaceChildren(el('span','page-number-watermark',String(v.number)));sizeView(v);}
   goToPage(page,false);onScroll();updateControls();
@@ -283,8 +287,9 @@ function setZoom(value){if(!state.pdf)return;state.zoom=value==='fit'?'fit':clam
 
 function paintPage(view){
   if(!view.svg||!view.rendered)return;view.svg.replaceChildren();view.highlightSvg.replaceChildren();view.inkSvg.replaceChildren();view.markers.replaceChildren();const notes=state.annotations.filter(a=>a.page===view.number);
+  const highlightQuads=notes.filter(note=>note.type==='highlight').flatMap(note=>note.quads);
+  if(highlightQuads.length)view.highlightSvg.append(svgEl('path',{d:highlightPath(highlightQuads,view.viewport),fill:HIGHLIGHT_COLOR.fill,opacity:'.4','fill-rule':'nonzero'}));
   for(const note of notes){const c=annotationColorFor(note);
-    if(note.type==='highlight'){for(const q of note.quads)view.highlightSvg.append(svgEl('polygon',{points:quadToPoints(q,view.viewport),fill:c.fill,opacity:note.id===state.selected?.68:.4}));}
     if(isInk(note.type)){const stored=inkPoints(note),points=stored.length===1?[stored[0],[stored[0][0]+.1,stored[0][1]]]:stored;view.inkSvg.append(svgEl('path',{d:pathData(points,view.viewport),fill:'none',stroke:c.ink,'stroke-width':note.width*view.viewport.scale,'stroke-linecap':'round','stroke-linejoin':'round',opacity:'.9'}));}
     if(note.type==='note'){
       if(note.quads)for(const q of note.quads)view.svg.append(svgEl('polygon',{points:quadToPoints(q,view.viewport),fill:c.fill,opacity:'.25'}));
@@ -349,7 +354,7 @@ function bindPageInteraction(view){
       draft={pointerId:e.pointerId,type:state.tool,page:view.number,path,view,width:state.width,color:state.inkColor,...(state.tool==='line'?{start:point,end:point}:{points:[point]})};
       updateDraft(e);
     }else if(state.tool==='note'){editAnnotation({type:'note',page:view.number,point:pointForEvent(e,view),text:'',color:state.color});}
-    else if(state.tool==='erase'){const p=pointForEvent(e,view),note=[...state.annotations].reverse().find(a=>a.page===view.number&&hitAnnotation(a,p,7/view.viewport.scale));if(note)removeAnnotation(note.id);else notify('点击已有的高亮、笔迹或批注来删除',1500);}
+    else if(state.tool==='erase'){clearSelection();eraser.start(e,view);}
   };
   view.interaction.onpointermove=e=>{if(bookmarks.isPlacing())bookmarks.pointerMove(e);};
   view.interaction.onpointerup=e=>{if(bookmarks.isPlacing())bookmarks.pointerUp(e,view);};
@@ -370,7 +375,13 @@ function captureSelection(){
   if(state.tool==='highlight'){highlightSelection();return;}
   const last=rects.at(-1);const menu=$('selectionMenu');menu.hidden=false;menu.style.left=`${clamp(last.left+last.width/2-83,8,innerWidth-180)}px`;menu.style.top=`${clamp(last.bottom+9,75,innerHeight-105)}px`;
 }
-function highlightSelection(){if(!selectionData)return;const {groups,quote}=selectionData;commit(()=>{for(const g of groups)state.annotations.push({id:crypto.randomUUID(),type:'highlight',page:g.page,quads:g.quads,quote:groups.length===1?quote:`（跨页选区）${quote}`,color:HIGHLIGHT_COLOR.id,createdAt:Date.now()});});clearSelection();}
+function highlightSelection(){
+  if(!selectionData)return;
+  const {groups,quote}=selectionData;let annotations=state.annotations;
+  for(const group of groups)annotations=mergeHighlight(annotations,{id:crypto.randomUUID(),type:'highlight',page:group.page,quads:group.quads,quote:groups.length===1?quote:`（跨页选区）${quote}`,color:HIGHLIGHT_COLOR.id,createdAt:Date.now()});
+  if(annotations!==state.annotations)commit(()=>{state.annotations=annotations;});
+  clearSelection();
+}
 function noteFromSelection(){if(!selectionData)return;const {groups,quote}=selectionData;const first=groups[0];editAnnotation({type:'note',page:first.page,point:first.quads[0][1],quads:first.quads,quote,text:'',color:state.color});clearSelection();}
 function editAnnotation(note){editingNote=clone(note);$('noteDialogTitle').textContent=note.id?(note.type==='note'?'编辑批注':'为标注写下想法'):'写下你的想法';$('noteLocation').textContent=`第 ${note.page} 页 · ${state.name}`;$('noteQuote').textContent=note.quote||'';$('noteQuote').hidden=!note.quote;$('noteText').value=note.text||'';updateNoteCount();$('noteDialog').showModal();setTimeout(()=>$('noteText').focus(),30);}
 $('noteForm').onsubmit=e=>{e.preventDefault();const text=$('noteText').value.trim();if(!text){$('noteText').focus();return;}const note=editingNote;if(!note)return;

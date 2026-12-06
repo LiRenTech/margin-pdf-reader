@@ -1,5 +1,6 @@
 import { icon } from './icons.mjs';
-import { annotationColorFor, isInk, inkPoints, pathData, quadToPoints } from './core.mjs';
+import { annotationColorFor, isInk, inkPoints, pathData, HIGHLIGHT_COLOR } from './core.mjs';
+import { highlightPath } from './highlights.mjs';
 import { annotationGroups } from './annotation-summary.mjs';
 
 const $ = id => document.getElementById(id);
@@ -75,14 +76,11 @@ export function initAnnotationSidebar({ state, navigate, focusAnnotation, editAn
       const {canvas:source,viewport}=image, paper=button.querySelector('.annotation-thumbnail-paper');
       const canvas=element('canvas');canvas.width=source.width;canvas.height=source.height;canvas.getContext('2d').drawImage(source,0,0);
       const overlay=svgElement('svg',{class:`annotation-thumbnail-overlay ${button.dataset.category}`,viewBox:`0 0 ${viewport.width} ${viewport.height}`,'aria-hidden':'true'});
-      for (const note of button._annotations) {
+      if(button.dataset.category==='highlight')overlay.append(svgElement('path',{d:highlightPath(button._annotations.flatMap(note=>note.quads),viewport),fill:HIGHLIGHT_COLOR.fill,opacity:'.4','fill-rule':'nonzero'}));
+      for (const note of button._annotations.filter(note=>isInk(note.type))) {
         const color=annotationColorFor(note);
-        if (note.type==='highlight') {
-          for (const quad of note.quads) overlay.append(svgElement('polygon',{points:quadToPoints(quad,viewport),fill:color.fill,opacity:'.4'}));
-        } else {
-          const stored=inkPoints(note),points=stored.length===1?[stored[0],[stored[0][0]+.1,stored[0][1]]]:stored;
-          overlay.append(svgElement('path',{d:pathData(points,viewport),fill:'none',stroke:color.ink,'stroke-width':note.width*viewport.scale,'stroke-linecap':'round','stroke-linejoin':'round',opacity:'.9'}));
-        }
+        const stored=inkPoints(note),points=stored.length===1?[stored[0],[stored[0][0]+.1,stored[0][1]]]:stored;
+        overlay.append(svgElement('path',{d:pathData(points,viewport),fill:'none',stroke:color.ink,'stroke-width':note.width*viewport.scale,'stroke-linecap':'round','stroke-linejoin':'round',opacity:'.9'}));
       }
       paper.style.aspectRatio=`${viewport.width}/${viewport.height}`;paper.replaceChildren(canvas,overlay);
       button.dataset.ready='true';delete button.dataset.error;
