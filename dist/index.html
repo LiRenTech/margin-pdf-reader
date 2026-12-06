@@ -20,7 +20,6 @@
     <div class="header-divider"></div>
     <div class="document-title"><span class="document-icon" data-icon="file"></span><div><span id="documentName">尚未打开 PDF</span></div><span id="demoTag" hidden class="badge" data-variant="secondary">示例</span></div>
       <div class="reader-toolbar">
-        <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="togglePages" data-tooltip="页面导航" data-side="bottom" aria-label="显示或隐藏页面导航" aria-expanded="true" aria-controls="pageSidebar" data-icon="panel-left"></button>
         <div class="tool-group" id="tools" role="toolbar" aria-label="批注工具">
           <button class="btn tool-button active" data-variant="ghost" data-tool="select" data-tooltip="选择文字 · V" data-side="bottom" aria-label="选择文字" aria-pressed="true"><span data-icon="cursor"></span><span class="tool-label">选择</span></button>
           <button class="btn tool-button" data-variant="ghost" data-tool="highlight" data-tooltip="荧光黄高亮 · H" data-side="bottom" aria-label="文字高亮" aria-pressed="false"><span data-icon="highlight"></span><span class="tool-label">高亮</span></button>
@@ -35,8 +34,6 @@
         <div class="page-controls"><button id="previousPage" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="上一页" data-side="bottom" data-tooltip="上一页" data-icon="chevron-left"></button><label><input id="pageNumber" class="input" aria-label="页码" type="number" min="1" value="1"><span>/ <span id="pageCount">—</span></span></label><button id="nextPage" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="下一页" data-side="bottom" data-tooltip="下一页" data-icon="chevron-right"></button></div>
         <div class="zoom-controls"><button id="zoomOut" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="缩小" data-side="bottom" data-tooltip="缩小" data-icon="minus"></button><button id="zoomLabel" class="btn zoom-value" data-variant="ghost" data-size="sm" data-side="bottom" data-tooltip="点击适合宽度">适宽</button><button id="zoomIn" class="btn" data-variant="ghost" data-size="icon-sm" aria-label="放大" data-side="bottom" data-tooltip="放大" data-icon="plus"></button></div>
         <div class="history-tools"><button class="btn" data-variant="ghost" data-size="icon-sm" id="undoButton" data-tooltip="撤销 · ⌘/Ctrl Z" data-side="bottom" aria-label="撤销" data-icon="undo" disabled></button><button class="btn" data-variant="ghost" data-size="icon-sm" id="redoButton" data-tooltip="重做 · ⌘/Ctrl ⇧Z" data-side="bottom" aria-label="重做" data-icon="redo" disabled></button></div>
-        <div class="toolbar-divider" role="separator"></div>
-        <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="toggleNotes" data-align="end" data-tooltip="我的批注" data-side="bottom" aria-label="显示或隐藏批注面板" aria-expanded="true" aria-controls="notesSidebar" data-icon="panel-right"></button>
       </div>
     <div class="header-actions">
       <button class="btn" data-variant="ghost" data-size="icon" id="themeButton" popovertarget="themePopover" data-tooltip="外观设置" data-side="bottom" aria-label="外观设置" aria-controls="themePopover" aria-expanded="false"><span data-icon="moon"></span></button>
@@ -48,6 +45,8 @@
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
   </header>
   <div class="workspace">
+    <button class="btn sidebar-reopen sidebar-reopen-left" data-variant="outline" id="togglePages" data-tooltip="展开文档导航" data-side="right" aria-label="展开文档导航" aria-expanded="true" aria-controls="pageSidebar" data-icon="panel-left"></button>
+    <button class="btn sidebar-reopen sidebar-reopen-right" data-variant="outline" id="toggleNotes" data-tooltip="展开我的批注" data-side="left" aria-label="展开我的批注" aria-expanded="true" aria-controls="notesSidebar" data-icon="panel-right"></button>
     <aside class="page-sidebar" id="pageSidebar" aria-label="页面导航">
       <div id="resizePages" class="sidebar-resizer sidebar-resizer-left" role="separator" aria-orientation="vertical" aria-label="调整页面导航宽度" aria-controls="pageSidebar" tabindex="0"></div>
       <div class="sidebar-heading"><span>文档导航</span><button class="btn" data-variant="ghost" data-size="icon-sm" id="closePages" aria-label="关闭页面导航" data-tooltip="收起导航" data-side="right" data-icon="panel-left"></button></div>

@@ -407,7 +407,10 @@ function syncPanels(){
   $('togglePages').setAttribute('aria-expanded',String(!document.body.classList.contains('pages-closed')));
   $('toggleNotes').setAttribute('aria-expanded',String(!document.body.classList.contains('notes-closed')));
 }
-for(const [id,cls] of [['togglePages','pages-closed'],['closePages','pages-closed'],['toggleNotes','notes-closed'],['closeNotes','notes-closed']])$(id).onclick=()=>{if(id.startsWith('close'))document.body.classList.add(cls);else document.body.classList.toggle(cls);syncPanels();};
+for(const [openId,closeId,cls] of [['togglePages','closePages','pages-closed'],['toggleNotes','closeNotes','notes-closed']]){
+  $(openId).onclick=()=>{document.body.classList.remove(cls);syncPanels();$(closeId).focus({preventScroll:true});};
+  $(closeId).onclick=()=>{document.body.classList.add(cls);syncPanels();$(openId).focus({preventScroll:true});};
+}
 function positionPalette(){const r=$('colorControl').getBoundingClientRect(),p=$('colorPopover');p.style.left=`${clamp(r.left-12,8,innerWidth-p.offsetWidth-8)}px`;p.style.top=`${clamp(r.bottom+10,8,innerHeight-p.offsetHeight-8)}px`;}
 $('colorPopover').addEventListener('toggle',e=>{$('colorControl').setAttribute('aria-expanded',String(e.newState==='open'));if(e.newState==='open')positionPalette();});
 window.addEventListener('resize',()=>{if($('colorPopover').matches(':popover-open'))positionPalette();});

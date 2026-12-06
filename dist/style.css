@@ -39,6 +39,10 @@ dialog.dialog{padding:0;border:0;background:transparent;box-shadow:none;border-r
 .reader-empty .btn{height:38px;padding:0 18px}
 
 /* Resizable sidebars retain a narrow, full-height drag target at their inner edge. */
+.sidebar-reopen.btn{display:none;position:fixed;top:calc(var(--header) + 12px);z-index:34;width:38px;height:38px;padding:0;border:1px solid var(--border);border-radius:11px;background:var(--background);color:var(--foreground);box-shadow:0 3px 12px #00000018}
+.sidebar-reopen-left{left:12px}.sidebar-reopen-right{right:12px}
+body.pages-closed .sidebar-reopen-left,body.notes-closed .sidebar-reopen-right{display:inline-flex}
+.sidebar-reopen.btn:hover{background:var(--accent)}
 .page-sidebar,.notes-sidebar{position:relative}
 .sidebar-resizer{position:absolute;top:0;bottom:0;width:8px;z-index:40;cursor:col-resize;touch-action:none;outline:none}
 .sidebar-resizer-left{right:-4px}
