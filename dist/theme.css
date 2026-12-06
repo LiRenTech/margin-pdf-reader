@@ -16,13 +16,36 @@
 .theme-options [aria-pressed=true] .theme-check { visibility:visible }
 .theme-caption { padding:10px 9px 4px; margin-top:7px; border-top:1px solid var(--border); font-size:10px; line-height:1.6; color:var(--muted-foreground) }
 #themeButton[aria-expanded=true]::before { display:none }
+.reading-settings { width:280px; max-width:calc(100vw - 16px); padding:14px; max-height:calc(100dvh - 16px); overflow:auto }
+.reading-settings .theme-heading { padding:2px 0 16px; font-size:13px; color:var(--foreground) }
+.reading-slider { margin:0 0 18px }
+.reading-slider label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:8px }
+.reading-slider output { color:var(--muted-foreground); font-variant-numeric:tabular-nums }
+.reading-slider input { display:block; width:100%; height:22px; margin:0; accent-color:var(--primary); cursor:pointer }
+.slider-ends { display:flex; justify-content:space-between; font-size:10px; color:var(--muted-foreground); margin-top:4px }
+.reading-settings .theme-caption { padding:12px 0 8px; margin:0 }
+.reading-settings>.btn { width:100%; font-size:11px; height:30px }
+#readingSettingsButton[aria-expanded=true]::before { display:none }
 @media(max-width:590px) {
+  .header-actions #readingSettingsButton { width:30px; height:33px }
+  .header-actions #readingSettingsButton svg { width:17px; height:17px }
   .header-actions #themeButton { width:30px; height:33px }
   .header-actions #themeButton svg { width:17px; height:17px }
 }
 
-/* Keep PDF canvases and thumbnails on a light document surface. */
+/* Transform only the document pixels; keep text selection and controls interactive. */
 .pdf-page, .thumbnail-paper { color-scheme:light }
+.dark .pdf-page, .dark .thumbnail-paper { background:var(--pdf-dark-background,#202020); color-scheme:dark }
+/* User-adjustable endpoints, applied to both pages and thumbnails. */
+.dark .pdf-page>.page-canvas, .dark .thumbnail-paper canvas { filter:grayscale(1) invert(1) contrast(var(--pdf-dark-contrast,.7777778)) brightness(var(--pdf-dark-brightness,1.125)) }
+.dark .pdf-page { outline-color:var(--border) }
+.dark .pdf-page .page-number-watermark { color:var(--muted-foreground) }
+/* Screen blending keeps highlights and selections visible over dark pages. */
+.dark .pdf-page .annotation-layer { filter:invert(1); mix-blend-mode:screen }
+.dark .pdf-page .textLayer { mix-blend-mode:screen }
+.dark .pdf-page .textLayer ::selection { background:rgba(255,255,255,.3) }
+.dark .pdf-page .note-marker { filter:invert(1) }
+.dark .pdf-page .note-marker:hover { filter:invert(1) brightness(1.15) }
 
 :root.dark {
   --background:#171717; --foreground:#e5e5e5;
@@ -91,7 +114,7 @@
 .dark .reader-toast { background:var(--popover); border-color:var(--border); color:var(--foreground); box-shadow:0 6px 30px #0005 }
 .dark .reader-toast svg { color:var(--primary) }
 .dark .loading-cover { background:#161616f2; color:var(--muted-foreground) }
-.dark .page-error { color:#4f4f4f }
+.dark .page-error { color:var(--foreground) }
 .dark .drop-overlay { background:#232323f5; border-color:#b2b2b2 }
 .dark .drop-overlay svg { color:var(--primary) }
 .dark .drop-overlay p { color:var(--muted-foreground) }

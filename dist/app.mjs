@@ -1,10 +1,12 @@
 import { icon } from './icons.mjs';
+import { initSidebarResize } from './sidebar-resize.mjs';
 import * as pdfjs from './vendor/pdf.mjs';
 import { PALETTE, colorFor, clone, clamp, rectangleToQuad, quadToPoints, pathData, hitAnnotation, History, LocalStore } from './core.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
+const syncSidebarWidths = initSidebarResize();
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 // The early theme script owns the preference; this module supplies its controls.
 function syncThemeControls() {
@@ -33,32 +35,54 @@ $('themePopover').addEventListener('click', event => {
 window.addEventListener('resize', () => { if ($('themePopover').matches(':popover-open')) positionThemeMenu(); });
 document.addEventListener('reader:themechange', syncThemeControls);
 syncThemeControls();
+function syncReadingSettings() {
+  const root = document.documentElement;
+  for (const [id, value] of [['darkBackground', root.dataset.pdfBackground], ['darkText', root.dataset.pdfText]]) {
+    $(id).value = value;
+    const percent = `${Math.round(Number(value)/255*100)}%`;
+    $(id+'Value').textContent = percent;
+    $(id).setAttribute('aria-valuetext', percent);
+  }
+  $('readingSettingsHint').textContent = root.dataset.theme === 'dark'
+    ? '实时调整 PDF 页面与缩略图，设置自动保存'
+    : '设置自动保存，切换到深色模式后生效';
+}
+function positionReadingSettings() {
+  const rect = $('readingSettingsButton').getBoundingClientRect(), menu = $('readingSettings');
+  menu.style.left = `${clamp(rect.right-menu.offsetWidth, 8, innerWidth-menu.offsetWidth-8)}px`;
+  menu.style.top = `${clamp(rect.bottom+10, 8, innerHeight-menu.offsetHeight-8)}px`;
+}
+$('readingSettings').addEventListener('toggle', event => {
+  $('readingSettingsButton').setAttribute('aria-expanded', String(event.newState === 'open'));
+  if (event.newState === 'open') positionReadingSettings();
+});
+for (const id of ['darkBackground', 'darkText']) $(id).addEventListener('input', () => {
+  document.dispatchEvent(new CustomEvent('reader:reading-select', {detail:{background:Number($('darkBackground').value), text:Number($('darkText').value)}}));
+});
+$('resetReadingSettings').onclick = () => document.dispatchEvent(new CustomEvent('reader:reading-select', {detail:{background:32, text:255}}));
+document.addEventListener('reader:readingchange', syncReadingSettings);
+document.addEventListener('reader:themechange', syncReadingSettings);
+window.addEventListener('resize', () => { if ($('readingSettings').matches(':popover-open')) positionReadingSettings(); });
+syncReadingSettings();
 const storage = new LocalStore();
 let storageOK = true;
-storage.ready.catch(() => { storageOK = false; saveStatus('error'); });
+storage.ready.catch(() => { storageOK = false; });
 const state = { pdf:null, id:null, name:'', annotations:[], history:new History(), page:1, tool:'select', color:'yellow', width:2, rotation:0, zoom:'fit', views:[], selected:null, filter:'all', epoch:0, loading:false, demo:false };
 let selectionData=null, draft=null, editingNote=null, toastTimer, observer, thumbObserver, saveSerial=0, framePending=false, resizeTimer, dragDepth=0, openSerial=0;
-let renderActive=0, focusPanels=null;
+let renderActive=0;
 const toolIcons={select:'cursor',highlight:'highlight',draw:'pen',note:'comment',erase:'eraser'};
 const renderQueue = new Set();
 function svgEl(name, attrs={}) { const el=document.createElementNS(SVG,name); Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el; }
 function el(name, cls, text) { const node=document.createElement(name); if(cls)node.className=cls; if(text!==undefined)node.textContent=text; return node; }
 function notify(message, duration=3000) { const mark=el('span');mark.innerHTML=icon('check');$('toast').replaceChildren(mark,el('span','',message)); $('toast').hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').hidden=true,duration); }
-function saveStatus(status='saved') {
-  const root=$('saveStatus'); root.className='save-status'+(status==='saved'?'':` ${status}`);
-  root.lastElementChild.textContent=status==='error'?'保存失败':status==='saving'?'正在保存…':'已保存到本地';
-  root.firstElementChild.innerHTML=icon(status==='saving'?'loading':status==='error'?'help':'saved');
-  root.dataset.tooltip=status==='error'?'浏览器未能保存笔记，请检查存储空间或隐私设置。':'笔记仅存于当前浏览器，清除网站数据会删除笔记。';
-}
 function safeLocalGet(key) {try{return localStorage.getItem(key);}catch{return null;}}
 function safeLocalSet(key,value) {try{localStorage.setItem(key,value);}catch{}}
 async function persist() {
   if(!state.id)return;
   const serial=++saveSerial;
   const record={id:state.id,version:1,annotations:clone(state.annotations),updatedAt:Date.now()};
-  saveStatus('saving');
-  try { await storage.put('notes',record); if(serial===saveSerial)saveStatus(); }
-  catch { if(serial===saveSerial){saveStatus('error');notify('笔记未能保存：请检查浏览器存储空间。',5000);} }
+  try { await storage.put('notes',record); }
+  catch { if(serial===saveSerial){notify('笔记未能保存：请检查浏览器存储空间。',5000);} }
 }
 function commit(change) { state.history.record(state.annotations); change(); state.selected=null; refreshAnnotations(); persist(); }
 function undo() { const notes=state.history.undo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
@@ -100,7 +124,7 @@ async function openDocument(bytes,name,{demo=false}={}) {
     const old=state.pdf;
     Object.assign(state,{pdf,id,name,demo,annotations:saved?.annotations||[],history:new History(),page:1,rotation:0,zoom:'fit',views:[],epoch:state.epoch+1,selected:null});
     if(old)old.loadingTask.destroy().catch(()=>{});
-    $('readerEmpty').hidden=true;$('pages').hidden=false;$('saveStatus').hidden=false;
+    $('readerEmpty').hidden=true;$('pages').hidden=false;
     clearSelection();$('documentName').textContent=name;$('documentName').title=name;$('demoTag').hidden=!demo;
     $('pageCount').textContent=pdf.numPages;$('pageNumber').max=pdf.numPages;
     const base=firstPage.getViewport({scale:1});state.baseWidth=base.width;state.baseHeight=base.height;
@@ -122,8 +146,8 @@ async function openDocument(bytes,name,{demo=false}={}) {
     safeLocalSet('yuejian:last',id);
     if(storageOK){
       const cache={id,name,demo,updatedAt:Date.now(),blob:bytes.byteLength<=40*1024*1024?new Blob([bytes],{type:'application/pdf'}):null};
-      try{await storage.put('documents',cache);saveStatus();}catch{notify('PDF 本地缓存失败，重新进入时需再次打开原文件。');}
-    }else saveStatus('error');
+      try{await storage.put('documents',cache);}catch{notify('PDF 本地缓存失败，重新进入时需再次打开原文件。');}
+    }else notify('浏览器存储不可用，批注可能无法保存。',5000);
     if(!demo)notify(saved?.annotations?.length?`已恢复 ${saved.annotations.length} 条批注`:'文档已打开，开始阅读吧');
   } catch(error) {
     console.error('Open PDF:',error);
@@ -179,7 +203,15 @@ async function renderThumbnail(view){
 async function buildOutline(doc,epoch){
   try{const items=await doc.getOutline();if(epoch!==state.epoch)return;
     if(!items?.length){$('outlineList').append(el('p','outline-empty','这份文档没有目录'));return;}
-    const walk=(nodes,depth=0)=>{for(const item of nodes){const b=el('button','',item.title);b.style.paddingLeft=`${10+depth*10}px`;b.onclick=async()=>{try{const dest=typeof item.dest==='string'?await doc.getDestination(item.dest):item.dest;if(!dest)return;const index=typeof dest[0]==='number'?dest[0]:await doc.getPageIndex(dest[0]);goToPage(index+1);}catch{notify('这个目录位置暂时无法跳转');}};$('outlineList').append(b);if(item.items)walk(item.items,depth+1);}};walk(items);
+    const walk=(nodes,parent)=>{
+      const list=el('ul','outline-children');
+      for(const item of nodes){
+        const row=el('li'), b=el('button','outline-entry',item.title);b.title=item.title;
+        b.onclick=async()=>{try{const dest=typeof item.dest==='string'?await doc.getDestination(item.dest):item.dest;if(!dest)return;const index=typeof dest[0]==='number'?dest[0]:await doc.getPageIndex(dest[0]);goToPage(index+1);}catch{notify('这个目录位置暂时无法跳转');}};
+        row.append(b);if(item.items?.length)walk(item.items,row);list.append(row);
+      }
+      parent.append(list);
+    };walk(items,$('outlineList'));
   }catch{$('outlineList').append(el('p','outline-empty','目录暂时不可用'));}
 }
 function updateControls(){
@@ -237,7 +269,7 @@ function renderNotes(){
   }
 }
 async function focusAnnotation(id){
-  const note=state.annotations.find(a=>a.id===id);if(!note)return;state.selected=id;focusPanels=null;document.body.classList.remove('notes-closed');syncPanels();
+  const note=state.annotations.find(a=>a.id===id);if(!note)return;state.selected=id;document.body.classList.remove('notes-closed');syncPanels();
   const v=state.views[note.page-1];await renderPage(v);state.page=note.page;updateControls();state.views.forEach(paintPage);renderNotes();
   const point=note.point||note.points?.[0]||note.quads?.[0]?.[0];let y=0;if(point&&v.viewport)y=v.viewport.convertToViewportPoint(...point)[1];
   $('readerScroll').scrollTo({top:v.node.offsetTop+y-100,behavior:'smooth'});
@@ -292,13 +324,11 @@ $('rotateButton').onclick=()=>{state.rotation=(state.rotation+90)%360;relayout()
 $('penWidth').oninput=e=>{state.width=Number(e.target.value);$('penWidthLabel').textContent=state.width;};
 $('readerScroll').addEventListener('scroll',onScroll,{passive:true});
 function syncPanels(){
+  syncSidebarWidths();
   $('togglePages').setAttribute('aria-expanded',String(!document.body.classList.contains('pages-closed')));
   $('toggleNotes').setAttribute('aria-expanded',String(!document.body.classList.contains('notes-closed')));
-  const focused=Boolean(focusPanels);$('focusButton').setAttribute('aria-pressed',String(focused));
-  $('focusButton').setAttribute('aria-label',focused?'退出专注阅读':'专注阅读');$('focusButton').dataset.tooltip=focused?'退出专注阅读':'专注阅读';$('focusButton').innerHTML=icon(focused?'collapse':'expand');
 }
-for(const [id,cls] of [['togglePages','pages-closed'],['closePages','pages-closed'],['toggleNotes','notes-closed'],['closeNotes','notes-closed']])$(id).onclick=()=>{focusPanels=null;if(id.startsWith('close'))document.body.classList.add(cls);else document.body.classList.toggle(cls);syncPanels();};
-$('focusButton').onclick=()=>{if(focusPanels){for(const [cls,closed] of Object.entries(focusPanels))document.body.classList.toggle(cls,closed);focusPanels=null;}else{focusPanels=Object.fromEntries(['pages-closed','notes-closed'].map(cls=>[cls,document.body.classList.contains(cls)]));document.body.classList.add('pages-closed','notes-closed');}syncPanels();};
+for(const [id,cls] of [['togglePages','pages-closed'],['closePages','pages-closed'],['toggleNotes','notes-closed'],['closeNotes','notes-closed']])$(id).onclick=()=>{if(id.startsWith('close'))document.body.classList.add(cls);else document.body.classList.toggle(cls);syncPanels();};
 function positionPalette(){const r=$('colorControl').getBoundingClientRect(),p=$('colorPopover');p.style.left=`${clamp(r.left-12,8,innerWidth-p.offsetWidth-8)}px`;p.style.top=`${clamp(r.bottom+10,8,innerHeight-p.offsetHeight-8)}px`;}
 $('colorPopover').addEventListener('toggle',e=>{$('colorControl').setAttribute('aria-expanded',String(e.newState==='open'));if(e.newState==='open')positionPalette();});
 window.addEventListener('resize',()=>{if($('colorPopover').matches(':popover-open'))positionPalette();});
@@ -325,7 +355,7 @@ document.addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('dro
 document.addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropOverlay').hidden=true;openFile(e.dataTransfer.files[0]);});
 const mobileLayout=matchMedia('(max-width:800px)');
 if(mobileLayout.matches)document.body.classList.add('pages-closed','notes-closed');
-mobileLayout.addEventListener('change',e=>{focusPanels=null;document.body.classList.toggle('pages-closed',e.matches);document.body.classList.toggle('notes-closed',e.matches);syncPanels();});
+mobileLayout.addEventListener('change',e=>{document.body.classList.toggle('pages-closed',e.matches);document.body.classList.toggle('notes-closed',e.matches);syncPanels();});
 syncPanels();
 setTool('select');
 

@@ -19,26 +19,6 @@
     <a class="brand" href="./" aria-label="阅间首页"><span class="brand-mark" data-icon="book"></span><span><strong>阅间</strong><small>MARGIN</small></span></a>
     <div class="header-divider"></div>
     <div class="document-title"><span class="document-icon" data-icon="file"></span><div><span id="documentName">尚未打开 PDF</span></div><span id="demoTag" hidden class="badge" data-variant="secondary">示例</span></div>
-    <div class="header-actions">
-      <span id="saveStatus" hidden class="save-status" data-tooltip="笔记保存在当前浏览器" data-side="bottom"><span data-icon="saved"></span><span>本地保存</span></span>
-      <button class="btn" data-variant="ghost" data-size="icon" id="focusButton" data-tooltip="专注阅读" data-side="bottom" aria-label="专注阅读" aria-pressed="false"><span data-icon="expand"></span></button>
-      <button class="btn" data-variant="ghost" data-size="icon" id="themeButton" popovertarget="themePopover" data-tooltip="外观设置" data-side="bottom" aria-label="外观设置" aria-controls="themePopover" aria-expanded="false"><span data-icon="moon"></span></button>
-      <button class="btn help-button" data-variant="ghost" data-size="icon" id="helpButton" data-tooltip="使用说明与快捷键" data-side="bottom" aria-label="使用说明" data-icon="help"></button>
-      <a class="btn github-link" data-variant="ghost" href="https://github.com/LiRenTech/margin-pdf-reader" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 GitHub 仓库" data-tooltip="GitHub 仓库" data-side="bottom"><span>GitHub</span><span data-icon="external"></span></a>
-      <button class="btn" id="openButton"><span data-icon="folder"></span><span>打开 PDF</span></button>
-    </div>
-    <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
-  </header>
-  <div class="workspace">
-    <aside class="page-sidebar" id="pageSidebar" aria-label="页面导航">
-      <div class="sidebar-heading"><span>文档导航</span><button class="btn" data-variant="ghost" data-size="icon-sm" id="closePages" aria-label="关闭页面导航" data-tooltip="收起导航" data-side="right" data-icon="panel-left"></button></div>
-      <div class="tabs navigation-tabs" id="navigationTabs">
-        <nav role="tablist" aria-label="文档导航类型"><button id="thumbTab" role="tab" aria-controls="thumbnailList" aria-selected="true" tabindex="0"><span data-icon="grid"></span>页面</button><button id="outlineTab" role="tab" aria-controls="outlineList" aria-selected="false" tabindex="-1"><span data-icon="outline"></span>目录</button></nav>
-        <div id="thumbnailList" class="thumbnail-list" role="tabpanel" aria-labelledby="thumbTab" tabindex="-1"></div>
-        <div id="outlineList" class="outline-list" role="tabpanel" aria-labelledby="outlineTab" tabindex="-1" hidden></div>
-      </div>
-    </aside>
-    <main class="reader-main">
       <div class="reader-toolbar">
         <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="togglePages" data-tooltip="页面导航" data-side="bottom" aria-label="显示或隐藏页面导航" aria-expanded="true" aria-controls="pageSidebar" data-icon="panel-left"></button>
         <div class="tool-group" id="tools" role="toolbar" aria-label="批注工具">
@@ -57,14 +37,42 @@
         <div class="toolbar-divider" role="separator"></div>
         <button class="btn toolbar-panel" data-variant="ghost" data-size="icon-sm" id="toggleNotes" data-align="end" data-tooltip="我的批注" data-side="bottom" aria-label="显示或隐藏批注面板" aria-expanded="true" aria-controls="notesSidebar" data-icon="panel-right"></button>
       </div>
+    <div class="header-actions">
+      <button class="btn" data-variant="ghost" data-size="icon" id="themeButton" popovertarget="themePopover" data-tooltip="外观设置" data-side="bottom" aria-label="外观设置" aria-controls="themePopover" aria-expanded="false"><span data-icon="moon"></span></button>
+      <button class="btn" data-variant="ghost" data-size="icon" id="readingSettingsButton" popovertarget="readingSettings" data-tooltip="阅读设置" data-side="bottom" aria-label="阅读设置" aria-controls="readingSettings" aria-expanded="false"><span data-icon="settings"></span></button>
+      <button class="btn help-button" data-variant="ghost" data-size="icon" id="helpButton" data-tooltip="使用说明与快捷键" data-side="bottom" aria-label="使用说明" data-icon="help"></button>
+      <a class="btn github-link" data-variant="ghost" href="https://github.com/LiRenTech/margin-pdf-reader" target="_blank" rel="noopener noreferrer" aria-label="在新标签页打开 GitHub 仓库" data-tooltip="GitHub 仓库" data-side="bottom"><img class="github-icon" src="./assets/github-mark.png" alt="" width="20" height="20"></a>
+      <button class="btn" id="openButton"><span data-icon="folder"></span><span>打开 PDF</span></button>
+    </div>
+    <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
+  </header>
+  <div class="workspace">
+    <aside class="page-sidebar" id="pageSidebar" aria-label="页面导航">
+      <div id="resizePages" class="sidebar-resizer sidebar-resizer-left" role="separator" aria-orientation="vertical" aria-label="调整页面导航宽度" aria-controls="pageSidebar" tabindex="0"></div>
+      <div class="sidebar-heading"><span>文档导航</span><button class="btn" data-variant="ghost" data-size="icon-sm" id="closePages" aria-label="关闭页面导航" data-tooltip="收起导航" data-side="right" data-icon="panel-left"></button></div>
+      <div class="tabs navigation-tabs" id="navigationTabs">
+        <nav role="tablist" aria-label="文档导航类型"><button id="thumbTab" role="tab" aria-controls="thumbnailList" aria-selected="true" tabindex="0"><span data-icon="grid"></span>页面</button><button id="outlineTab" role="tab" aria-controls="outlineList" aria-selected="false" tabindex="-1"><span data-icon="outline"></span>目录</button></nav>
+        <div id="thumbnailList" class="thumbnail-list" role="tabpanel" aria-labelledby="thumbTab" tabindex="-1"></div>
+        <div id="outlineList" class="outline-list" role="tabpanel" aria-labelledby="outlineTab" tabindex="-1" hidden></div>
+      </div>
+    </aside>
+    <main class="reader-main">
       <div class="reader-scroll" id="readerScroll" tabindex="0" aria-label="PDF 阅读区域"><div class="reader-empty" id="readerEmpty"><span data-icon="file"></span><h1>打开一份 PDF，开始阅读</h1><p>将文件拖到这里，或选择本地文件</p><button class="btn" id="emptyOpenButton"><span data-icon="folder"></span>打开 PDF</button></div><div class="pages" id="pages" hidden></div><div class="loading-cover" id="loadingCover" hidden><span class="spinner" data-icon="loading"></span><p id="loadingText">正在打开 PDF…</p></div></div>
     </main>
     <aside class="notes-sidebar" id="notesSidebar" aria-label="我的批注">
+      <div id="resizeNotes" class="sidebar-resizer sidebar-resizer-right" role="separator" aria-orientation="vertical" aria-label="调整批注侧栏宽度" aria-controls="notesSidebar" tabindex="0"></div>
       <div class="notes-heading"><div class="notes-title"><span data-icon="notebook"></span><h1>我的批注</h1><span id="notesCount" class="badge" data-variant="secondary">0</span></div><button class="btn" data-variant="ghost" data-size="icon-sm" id="closeNotes" aria-label="关闭批注面板" data-tooltip="收起批注" data-side="left" data-icon="panel-right"></button></div>
       <p class="notes-subtitle">每一次停顿，都是思考的开始。</p>
       <div class="notes-filter"><div class="filter-group" role="group" aria-label="批注范围"><button id="allNotes" class="btn filter active" data-variant="ghost" data-size="sm" aria-pressed="true">全部页面</button><button id="currentNotes" class="btn filter" data-variant="ghost" data-size="sm" aria-pressed="false">当前页</button></div><span id="filteredCount"></span></div>
       <div id="notesList" class="notes-list"></div>
     </aside>
+  </div>
+  <div class="card theme-popover reading-settings" id="readingSettings" popover="auto" aria-labelledby="readingSettingsHeading">
+    <p id="readingSettingsHeading" class="theme-heading">深色阅读设置</p>
+    <div class="reading-slider"><label for="darkBackground">背景亮度 <output id="darkBackgroundValue" for="darkBackground">13%</output></label><input id="darkBackground" type="range" min="0" max="80" value="32" aria-describedby="readingSettingsHint"><div class="slider-ends"><span>更黑</span><span>更灰</span></div></div>
+    <div class="reading-slider"><label for="darkText">文字亮度 <output id="darkTextValue" for="darkText">100%</output></label><input id="darkText" type="range" min="160" max="255" value="255" aria-describedby="readingSettingsHint"><div class="slider-ends"><span>柔和</span><span>明亮</span></div></div>
+    <p id="readingSettingsHint" class="theme-caption">仅影响深色模式下的 PDF 页面与缩略图</p>
+    <button id="resetReadingSettings" class="btn" data-variant="ghost">恢复默认</button>
   </div>
   <div class="card theme-popover" id="themePopover" popover="auto" aria-labelledby="themeHeading">
     <p id="themeHeading" class="theme-heading">外观</p>
@@ -73,7 +81,7 @@
       <button class="btn" data-variant="ghost" data-theme-value="dark" aria-pressed="false"><span data-icon="moon"></span><span>深色</span><span class="theme-check" data-icon="check"></span></button>
       <button class="btn" data-variant="ghost" data-theme-value="system" aria-pressed="true"><span data-icon="monitor"></span><span>跟随系统</span><span class="theme-check" data-icon="check"></span></button>
     </div>
-    <p class="theme-caption">PDF 页面保留原始颜色</p>
+    <p class="theme-caption">深色模式下，PDF 页面使用深灰底色与柔和浅色文字</p>
   </div>
   <div class="card palette-popover" id="colorPopover" popover="auto" aria-label="颜色与笔触"><div class="palette-heading"><span>标注颜色</span><span id="colorName">浅灰</span></div><div class="colors" id="colors" role="group" aria-label="标注颜色"></div><div class="pen-width" id="penWidthWrap" hidden><label for="penWidth">画笔粗细 <span><span id="penWidthLabel">2</span> pt</span></label><input type="range" id="penWidth" min="1" max="8" value="2" aria-label="画笔粗细"></div></div>
   <div class="selection-menu" id="selectionMenu" hidden><button class="btn" data-variant="ghost" data-size="sm" id="selectionHighlight"><span data-icon="highlight"></span>高亮</button><span class="toolbar-divider"></span><button class="btn" data-variant="ghost" data-size="sm" id="selectionNote"><span data-icon="comment"></span>批注</button></div>

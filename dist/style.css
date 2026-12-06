@@ -38,6 +38,22 @@ dialog.dialog{padding:0;border:0;background:transparent;box-shadow:none;border-r
 .reader-empty p{margin:0 0 24px;font-size:13px;line-height:1.8}
 .reader-empty .btn{height:38px;padding:0 18px}
 
+/* Resizable sidebars retain a narrow, full-height drag target at their inner edge. */
+.page-sidebar,.notes-sidebar{position:relative}
+.sidebar-resizer{position:absolute;top:0;bottom:0;width:8px;z-index:40;cursor:col-resize;touch-action:none;outline:none}
+.sidebar-resizer-left{right:-4px}
+.sidebar-resizer-right{left:-4px}
+.sidebar-resizer::after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
+.sidebar-resizer:hover::after,.sidebar-resizer:focus-visible::after{background:var(--ring)}
+body.resizing-sidebar,body.resizing-sidebar *{cursor:col-resize!important;user-select:none!important}
+.outline-list{padding:8px 6px;scrollbar-width:thin}
+.outline-children{list-style:none;margin:0;padding:0;min-width:0}
+.outline-children .outline-children{margin-left:9px;padding-left:7px;border-left:1px solid var(--border)}
+.outline-list .outline-entry{display:block;width:100%;padding:4px 7px;min-height:26px;border-radius:4px;font-size:12px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.outline-list>.outline-children>li>.outline-entry{font-weight:550}
+.outline-entry:focus-visible{outline:2px solid var(--ring);outline-offset:-2px}
+@media(max-width:800px){.page-sidebar,.notes-sidebar{position:fixed}.page-sidebar{width:var(--left)}.notes-sidebar{width:var(--right)}}
+
 /* Keep reading controls together when the toolbar wraps on narrow screens. */
 .reader-toolbar{height:auto;flex-shrink:0;flex-wrap:wrap;padding-top:4px;padding-bottom:4px;row-gap:4px}
 .reader-toolbar>.tool-group,.reader-toolbar>.history-tools,.reader-toolbar>.page-controls,.reader-toolbar>.zoom-controls{flex-shrink:0}
@@ -59,3 +75,24 @@ dialog.dialog{padding:0;border:0;background:transparent;box-shadow:none;border-r
 .current-color{width:16px;height:16px;border-radius:5px}.toolbar-divider{height:18px;margin:0 1px}
 .page-controls,.zoom-controls{gap:1px}.page-controls .btn,.zoom-controls>.btn:not(.zoom-value){width:27px;height:28px}
 .zoom-value.btn{height:28px;min-width:42px}.page-controls label{gap:5px;margin:0 2px;font-size:11px}
+
+/* The desktop header owns the reading controls; the document starts below it. */
+.app-header{gap:10px}
+.app-header .document-title{flex:0 1 260px;min-width:80px}
+.app-header .document-title #documentName{max-width:100%}
+.app-header .reader-toolbar{flex:1 0 auto;height:var(--header);min-height:0;padding:0;flex-wrap:nowrap;border:0;background:transparent;gap:3px}
+.dark .app-header .reader-toolbar{background:transparent}
+.app-header .toolbar-spacer{flex:1;min-width:8px}
+.app-header .header-actions{margin-left:auto;flex-shrink:0}
+.header-actions .github-link{width:28px;height:28px;padding:4px}
+.github-icon{display:block;width:20px;height:20px;object-fit:contain;mix-blend-mode:multiply}
+.dark .github-icon{filter:invert(1);mix-blend-mode:screen}
+@media(max-width:1100px){
+  :root{--header:84px}
+  .app-header{height:var(--header);flex-wrap:wrap;column-gap:8px;row-gap:0;padding:0 10px}
+  .app-header>.brand,.app-header>.document-title,.app-header>.header-actions{height:40px}
+  .app-header .document-title{flex:1;min-width:0}
+  .app-header .reader-toolbar{order:3;flex:1 0 100%;width:100%;height:40px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+  .app-header .reader-toolbar>*{flex-shrink:0}
+  .app-header .reader-toolbar .toolbar-spacer{min-width:8px;flex:1}
+}

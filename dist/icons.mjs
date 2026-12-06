@@ -36,8 +36,10 @@ import Pencil from './vendor/lucide/icons/pencil.mjs';
 import Sun from './vendor/lucide/icons/sun.mjs';
 import Moon from './vendor/lucide/icons/moon.mjs';
 import Monitor from './vendor/lucide/icons/monitor.mjs';
+import Settings from './vendor/lucide/icons/settings.mjs';
 
 const icons = {book:BookOpen,folder:FolderOpen,cursor:MousePointer2,highlight:Highlighter,pen:PenLine,comment:MessageSquareText,eraser:Eraser,'panel-left':PanelLeft,'panel-right':PanelRight,undo:Undo2,redo:Redo2,'chevron-left':ChevronLeft,'chevron-right':ChevronRight,plus:Plus,minus:Minus,rotate:RotateCw,lock:ShieldCheck,sparkle:Sparkles,help:CircleHelp,close:X,file:FileText,check:Check,'chevron-down':ChevronDown,expand:Maximize2,collapse:Minimize2,external:ArrowUpRight,trash:Trash2,notebook:NotebookPen,keyboard:Keyboard,saved:CheckCheck,loading:LoaderCircle,grid:LayoutGrid,outline:ListTree,edit:Pencil,sun:Sun,moon:Moon,monitor:Monitor};
+icons.settings = Settings;
 export function icon(name) {
   return createElement(icons[name] || MessageSquareText, {class:`lucide reader-icon icon-${name}`,width:20,height:20,'stroke-width':1.8,'aria-hidden':'true'}).outerHTML;
 }
