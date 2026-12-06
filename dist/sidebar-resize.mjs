@@ -1,11 +1,17 @@
 // Sidebar widths are preferences; constrain the visible layout to the viewport.
-export function initSidebarResize() {
+export function initSidebarResize({onStart=()=>{}, onEnd=()=>{}} = {}) {
   const root = document.documentElement;
+  const workspace = document.querySelector('.workspace');
   const key = 'margin:sidebar-widths';
   const sides = [
     {name:'left', panel:'pageSidebar', handle:'resizePages', closed:'pages-closed', min:160, max:480},
     {name:'right', panel:'notesSidebar', handle:'resizeNotes', closed:'notes-closed', min:240, max:560},
   ];
+  for (const side of sides) {
+    side.element = document.getElementById(side.panel);
+    side.control = document.getElementById(side.handle);
+  }
+  let activeDrag = null;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
   const desired = {};
@@ -26,45 +32,65 @@ export function initSidebarResize() {
         widths[i] -= shrink; excess -= shrink;
       }
     }
+    // Inherited root variables invalidate every PDF text span on each move.
+    // Only the grid and the mobile drawers need the changing dimensions.
+    const columns = mobile ? 'minmax(0, 1fr)' : `${visible(sides[0])?widths[0]:0}px minmax(0, 1fr) ${visible(sides[1])?widths[1]:0}px`;
+    if (workspace.style.gridTemplateColumns !== columns) workspace.style.gridTemplateColumns = columns;
     sides.forEach((side, i) => {
-      root.style.setProperty(`--${side.name}`, `${widths[i]}px`);
-      const handle = document.getElementById(side.handle);
+      const width = mobile ? `${widths[i]}px` : '';
+      if (side.element.style.width !== width) side.element.style.width = width;
+      const handle = side.control;
       const other = sides[1-i];
       const max = mobile ? Math.min(side.max, innerWidth-40) : Math.min(side.max, innerWidth-320-(visible(other) ? widths[1-i] : 0));
-      handle.setAttribute('aria-valuemin', side.min);
-      handle.setAttribute('aria-valuemax', Math.max(side.min, max));
-      handle.setAttribute('aria-valuenow', Math.round(widths[i]));
-      handle.setAttribute('aria-valuetext', `${Math.round(widths[i])} 像素`);
+      for (const [name,value] of Object.entries({'aria-valuemin':side.min,'aria-valuemax':Math.max(side.min,max),'aria-valuenow':Math.round(widths[i]),'aria-valuetext':`${Math.round(widths[i])} 像素`})) {
+        if (handle.getAttribute(name) !== String(value)) handle.setAttribute(name,value);
+      }
     });
   }
   const persist = () => { try { localStorage.setItem(key, JSON.stringify(desired)); } catch {} };
   for (const side of sides) {
-    const handle = document.getElementById(side.handle);
-    let drag = null;
+    const handle = side.control;
+    let drag = null, frame = null, pendingWidth = null;
     const setWidth = width => {
       desired[side.name] = clamp(width, side.min, Number(handle.getAttribute('aria-valuemax')));
       sync();
     };
+    const flush = () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = null;
+      if (pendingWidth !== null) { setWidth(pendingWidth);pendingWidth = null; }
+    };
+    const widthAt = x => drag.width + (x-drag.x)*(side.name==='left' ? 1 : -1);
     handle.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || drag) return;
+      if (event.button !== 0 || activeDrag) return;
       event.preventDefault();
-      drag = {id:event.pointerId, x:event.clientX, width:document.getElementById(side.panel).getBoundingClientRect().width};
+      drag = {id:event.pointerId, x:event.clientX, width:side.element.getBoundingClientRect().width};
+      activeDrag = drag;
       handle.setPointerCapture(event.pointerId);
-      handle.focus();
+      handle.focus({preventScroll:true});
       document.body.classList.add('resizing-sidebar');
+      onStart();
     });
     handle.addEventListener('pointermove', event => {
       if (!drag || drag.id !== event.pointerId) return;
-      setWidth(drag.width + (event.clientX-drag.x)*(side.name==='left' ? 1 : -1));
+      // A missing release must not turn a later hover into another resize.
+      if (!(event.buttons & 1)) { finish(event);return; }
+      pendingWidth = widthAt(event.clientX);
+      if (frame === null) frame = requestAnimationFrame(flush);
     });
     const finish = event => {
-      if (!drag || drag.id !== event.pointerId) return;
-      drag = null;
-      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      if (!drag || (event.type !== 'blur' && drag.id !== event.pointerId)) return;
+      // The release may be the only event carrying the final drag position.
+      if (event.type === 'pointerup') pendingWidth = widthAt(event.clientX);
+      flush();
+      const id = drag.id;drag = null;activeDrag = null;
+      if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
       document.body.classList.remove('resizing-sidebar');
       persist();
+      onEnd();
     };
     for (const type of ['pointerup','pointercancel','lostpointercapture']) handle.addEventListener(type, finish);
+    window.addEventListener('blur', finish);
     handle.addEventListener('keydown', event => {
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
       event.preventDefault(); event.stopPropagation();

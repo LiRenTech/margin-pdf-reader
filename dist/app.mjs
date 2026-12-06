@@ -11,7 +11,7 @@ import { PALETTE, INK_PALETTE, HIGHLIGHT_COLOR, colorFor, inkColorFor, annotatio
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
 const SVG = 'http://www.w3.org/2000/svg';
-const syncSidebarWidths = initSidebarResize();
+const syncSidebarWidths = initSidebarResize({onStart:()=>clearTimeout(resizeTimer),onEnd:scheduleResizeRelayout});
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 // The early theme script owns the preference; this module supplies its controls.
 function syncThemeControls() {
@@ -184,9 +184,9 @@ async function openDocument(bytes,name,{demo=false}={}) {
   } finally {state.loading=false;$('loadingCover').hidden=true;bookmarks.refresh();}
 }
 async function openFile(file) { if(!file)return;if(!/\.pdf$/i.test(file.name)&&file.type!=='application/pdf'){notify('请选择 PDF 文件');return;}try{await openDocument(new Uint8Array(await file.arrayBuffer()),file.name);}catch{notify('无法读取这个文件，请重新选择');} }
-function scaleFor(view) {if(state.zoom!=='fit')return state.zoom;const width=view.baseWidth;const padding=innerWidth<=590?20:innerWidth<=800?32:innerWidth<=1150?48:68;return clamp(($('readerScroll').clientWidth-padding)/width,.2,1.55);}
-function sizeView(view) {
-  const scale=scaleFor(view);
+function scaleFor(view, availableWidth) {if(state.zoom!=='fit')return state.zoom;const width=view.baseWidth;const padding=innerWidth<=590?20:innerWidth<=800?32:innerWidth<=1150?48:68;return clamp(((availableWidth??$('readerScroll').clientWidth)-padding)/width,.2,1.55);}
+function sizeView(view, availableWidth) {
+  const scale=scaleFor(view, availableWidth);
   const viewport=view.page?.getViewport({scale});
   const width=viewport?.width||view.baseWidth*scale;
   const height=viewport?.height||view.baseHeight*scale;
@@ -278,9 +278,10 @@ function onScroll(){
 }
 function relayout(){
   if(!state.pdf)return;
-  if(draft||eraser.isActive()){pendingRelayout=true;return;}
+  if(draft||eraser.isActive()||document.body.classList.contains('resizing-sidebar')){pendingRelayout=true;return;}
   pendingRelayout=false;bookmarks.cancelPointer();clearSelection();const page=state.page;state.epoch++;renderQueue.clear();
-  for(const v of state.views){v.renderTask?.cancel();v.textTask?.cancel();v.rendering=false;v.rendered=false;v.epoch=state.epoch;v.node.classList.remove('loaded');v.node.replaceChildren(el('span','page-number-watermark',String(v.number)));sizeView(v);}
+  const availableWidth=$('readerScroll').clientWidth;
+  for(const v of state.views){v.renderTask?.cancel();v.textTask?.cancel();v.rendering=false;v.rendered=false;v.epoch=state.epoch;v.node.classList.remove('loaded');v.node.replaceChildren(el('span','page-number-watermark',String(v.number)));sizeView(v,availableWidth);}
   goToPage(page,false);onScroll();updateControls();
 }
 function setZoom(value){if(!state.pdf)return;state.zoom=value==='fit'?'fit':clamp(value,.35,2.5);relayout();}
@@ -411,10 +412,26 @@ for(const [openId,closeId,cls] of [['togglePages','closePages','pages-closed'],[
   $(openId).onclick=()=>{document.body.classList.remove(cls);syncPanels();$(closeId).focus({preventScroll:true});};
   $(closeId).onclick=()=>{document.body.classList.add(cls);syncPanels();$(openId).focus({preventScroll:true});};
 }
+$('toggleHeader').onclick=()=>{
+  const closed=document.body.classList.toggle('header-closed');
+  if(closed)for(const id of ['themePopover','readingSettings','colorPopover']){
+    const popover=$(id);if(popover.matches(':popover-open'))popover.hidePopover();
+  }
+  $('appHeader').hidden=closed;
+  $('toggleHeader').setAttribute('aria-expanded',String(!closed));
+  const label=closed?'展开顶部栏':'收起顶部栏';
+  $('toggleHeader').setAttribute('aria-label',label);$('toggleHeader').dataset.tooltip=label;
+};
 function positionPalette(){const r=$('colorControl').getBoundingClientRect(),p=$('colorPopover');p.style.left=`${clamp(r.left-12,8,innerWidth-p.offsetWidth-8)}px`;p.style.top=`${clamp(r.bottom+10,8,innerHeight-p.offsetHeight-8)}px`;}
 $('colorPopover').addEventListener('toggle',e=>{$('colorControl').setAttribute('aria-expanded',String(e.newState==='open'));if(e.newState==='open')positionPalette();});
 window.addEventListener('resize',()=>{if($('colorPopover').matches(':popover-open'))positionPalette();});
-new ResizeObserver(()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(state.zoom==='fit')relayout();},160);}).observe($('readerScroll'));
+function scheduleResizeRelayout(){
+  clearTimeout(resizeTimer);
+  if(document.body.classList.contains('resizing-sidebar'))return;
+  resizeTimer=setTimeout(()=>{if(state.zoom==='fit'||pendingRelayout)relayout();},160);
+}
+let observedReaderWidth;
+new ResizeObserver(entries=>{const width=entries[0].contentRect.width;if(width===observedReaderWidth)return;observedReaderWidth=width;scheduleResizeRelayout();}).observe($('readerScroll'));
 $('selectionMenu').onpointerdown=e=>e.preventDefault();$('selectionHighlight').onclick=highlightSelection;$('selectionNote').onclick=noteFromSelection;
 document.addEventListener('pointerup',()=>setTimeout(captureSelection,20));
 document.addEventListener('keyup',e=>{if(e.shiftKey)captureSelection();});

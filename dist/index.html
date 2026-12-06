@@ -15,7 +15,7 @@
   <script src="./vendor/basecoat/tabs.min.js" defer></script>
 </head>
 <body>
-  <header class="app-header">
+  <header class="app-header" id="appHeader">
     <a class="brand" href="./" aria-label="阅间首页"><span class="brand-mark" data-icon="book"></span><span><strong>阅间</strong><small>MARGIN</small></span></a>
     <div class="header-divider"></div>
     <div class="document-title"><span class="document-icon" data-icon="file"></span><div><span id="documentName">尚未打开 PDF</span></div><span id="demoTag" hidden class="badge" data-variant="secondary">示例</span></div>
@@ -44,6 +44,7 @@
     </div>
     <input id="fileInput" type="file" accept="application/pdf,.pdf" hidden>
   </header>
+  <button class="btn header-toggle" data-variant="ghost" id="toggleHeader" aria-label="收起顶部栏" aria-expanded="true" aria-controls="appHeader" data-tooltip="收起顶部栏" data-side="bottom" data-icon="chevron-down"></button>
   <div class="workspace">
     <button class="btn sidebar-reopen sidebar-reopen-left" data-variant="outline" id="togglePages" data-tooltip="展开文档导航" data-side="right" aria-label="展开文档导航" aria-expanded="true" aria-controls="pageSidebar" data-icon="panel-left"></button>
     <button class="btn sidebar-reopen sidebar-reopen-right" data-variant="outline" id="toggleNotes" data-tooltip="展开我的批注" data-side="left" aria-label="展开我的批注" aria-expanded="true" aria-controls="notesSidebar" data-icon="panel-right"></button>
