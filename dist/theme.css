@@ -41,7 +41,8 @@
 .dark .pdf-page { outline-color:var(--border) }
 .dark .pdf-page .page-number-watermark { color:var(--muted-foreground) }
 /* Screen blending keeps highlights and selections visible over dark pages. */
-.dark .pdf-page .annotation-layer { filter:invert(1); mix-blend-mode:screen }
+.dark .pdf-page .annotation-layer:not(.ink-layer):not(.highlight-layer) { filter:invert(1); mix-blend-mode:screen }
+.dark .pdf-page .highlight-layer { filter:none; mix-blend-mode:screen }
 .dark .pdf-page .textLayer { mix-blend-mode:screen }
 .dark .pdf-page .textLayer ::selection { background:rgba(255,255,255,.3) }
 .dark .pdf-page .note-marker { filter:invert(1) }
@@ -65,23 +66,23 @@
 .dark .reader-scroll { background:var(--reader-canvas); scrollbar-color:#5a5a5a transparent }
 .dark .document-bar { background:#252525; border-color:var(--border); color:var(--muted-foreground) }
 .dark .tool-group { background:var(--reader-soft); border-color:var(--border) }
-.dark .navigation-tabs>nav[role=tablist], .dark .filter-group { background:var(--reader-soft) }
+.dark .navigation-tabs>nav[role=tablist] { background:var(--reader-soft) }
 .dark .navigation-tabs>nav>[role=tab][aria-selected=true],
-.dark .tool-button.btn.active, .dark .filter.btn.active {
+.dark .tool-button.btn.active {
   background:var(--accent); color:var(--accent-foreground); border-color:#636363; box-shadow:0 1px 3px #0002;
 }
-.dark .tool-button[data-tool=highlight].active { background:#3c3c3c; color:#dbdbdb; border-color:#646464 }
+.dark .tool-button[data-tool=highlight].active { background:#49451c; color:#fff200; border-color:#827a26 }
 .dark .btn[data-variant=ghost] { color:var(--muted-foreground) }
 .dark .btn[data-variant=ghost]:hover { color:var(--foreground) }
 .dark .btn[aria-pressed=true]:not(.tool-button) { color:var(--primary) }
 .dark .theme-options .btn[aria-pressed=true] { color:var(--accent-foreground) }
 .dark .tool-button.active, .dark .tool-button.active:hover { color:var(--accent-foreground) }
-.dark .tool-button[data-tool=highlight].active:hover { color:#dbdbdb }
+.dark .tool-button[data-tool=highlight].active:hover { color:#fff200 }
 .dark .brand small, .dark .document-icon, .dark .document-subtitle,
 .dark .sidebar-bottom, .dark .sidebar-bottom small, .dark .outline-list button,
 .dark .outline-empty, .dark .hint-icon svg, .dark .document-bar .btn,
 .dark .page-controls label, .dark .zoom-value.btn,
-.dark .notes-subtitle, .dark .notes-filter>span,
+.dark .notes-subtitle,
 .dark .notes-heading>.btn, .dark .notes-bottom, .dark .thumbnail-label { color:var(--muted-foreground) }
 .dark .notes-title>span:first-child, .dark .save-status { color:#bebebe }
 .dark .save-status.error { color:var(--destructive) }

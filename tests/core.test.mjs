@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { History, rectangleToQuad, quadToPoints, hitAnnotation } from '../dist/core.mjs';
+import { History, rectangleToQuad, quadToPoints, hitAnnotation, horizontalLineEnd, inkPoints, annotationColorFor, INK_PALETTE } from '../dist/core.mjs';
 
 test('undo/redo preserves edited text and clearing redo creates a new branch',()=>{
   const h=new History();const first=[{id:'n',type:'note',text:'first'}];h.record([]);h.record(first);
@@ -21,4 +21,40 @@ test('eraser hits the actual rotated polygon and stroke, not their bounding boxe
   assert.equal(hitAnnotation(high,[10,10]),true);assert.equal(hitAnnotation(high,[1,1]),false);
   const line={type:'draw',points:[[0,0],[100,100]],width:2};
   assert.equal(hitAnnotation(line,[50,52],2),true);assert.equal(hitAnnotation(line,[50,90],2),false);
+});
+
+test('horizontal lines stay horizontal while drawing at every page rotation and zoom',()=>{
+  for(const rotation of [0,90,180,270])for(const scale of [.5,1,2]){
+    const radians=rotation*Math.PI/180,c=Math.round(Math.cos(radians)),s=Math.round(Math.sin(radians));
+    const viewport={
+      convertToViewportPoint:(x,y)=>[20+scale*(c*x-s*y),30+scale*(s*x+c*y)],
+      convertToPdfPoint:(x,y)=>[(c*(x-20)+s*(y-30))/scale,(-s*(x-20)+c*(y-30))/scale],
+    };
+    const start=viewport.convertToPdfPoint(120,180);
+    for(const x of [40,260]){
+      const end=horizontalLineEnd(start,viewport.convertToPdfPoint(x,240),viewport);
+      assert.deepEqual(viewport.convertToViewportPoint(...end),[x,180]);
+      const note={type:'line',start,end,width:4};
+      const midpoint=start.map((v,i)=>(v+end[i])/2);
+      assert.equal(hitAnnotation(note,midpoint,1),true);
+      assert.equal(hitAnnotation(note,viewport.convertToPdfPoint((120+x)/2,220),1),false);
+      assert.deepEqual(inkPoints(note),[start,end]);
+    }
+  }
+});
+
+test('endpoint-only line records survive serialization, edits, undo and redo alongside legacy ink',()=>{
+  const draw={id:'d',type:'draw',points:[[1,2],[3,4],[5,6]],width:2,color:'pink'};
+  const line={id:'l',type:'line',start:[10,40],end:[90,40],width:3,color:'blue'};
+  const stored=JSON.parse(JSON.stringify([draw,line]));
+  const history=new History();history.record([draw]);
+  assert.deepEqual(history.undo(stored),[draw]);
+  assert.deepEqual(history.redo([draw]),stored);
+  history.record(stored);stored[1].text='A thought';
+  assert.deepEqual(history.undo(stored),[draw,line]);
+  assert.equal('points' in stored[1],false);
+  assert.equal(hitAnnotation(stored[1],[50,40]),true);
+  assert.equal(annotationColorFor(draw).id,'red');
+  assert.deepEqual(INK_PALETTE.map(c=>c.label),['红色','绿色','蓝色','黄色']);
+  for(const color of INK_PALETTE)for(const type of ['draw','line'])assert.equal(annotationColorFor({type,color:color.id}).ink,color.ink);
 });

@@ -1,4 +1,5 @@
 import createElement from './vendor/lucide/createElement.mjs';
+import Bookmark from './vendor/lucide/icons/bookmark.mjs';
 import BookOpen from './vendor/lucide/icons/book-open.mjs';
 import FolderOpen from './vendor/lucide/icons/folder-open.mjs';
 import MousePointer2 from './vendor/lucide/icons/mouse-pointer-2.mjs';
@@ -14,7 +15,6 @@ import ChevronLeft from './vendor/lucide/icons/chevron-left.mjs';
 import ChevronRight from './vendor/lucide/icons/chevron-right.mjs';
 import Plus from './vendor/lucide/icons/plus.mjs';
 import Minus from './vendor/lucide/icons/minus.mjs';
-import RotateCw from './vendor/lucide/icons/rotate-cw.mjs';
 import ShieldCheck from './vendor/lucide/icons/shield-check.mjs';
 import Sparkles from './vendor/lucide/icons/sparkles.mjs';
 import CircleHelp from './vendor/lucide/icons/circle-question-mark.mjs';
@@ -38,7 +38,7 @@ import Moon from './vendor/lucide/icons/moon.mjs';
 import Monitor from './vendor/lucide/icons/monitor.mjs';
 import Settings from './vendor/lucide/icons/settings.mjs';
 
-const icons = {book:BookOpen,folder:FolderOpen,cursor:MousePointer2,highlight:Highlighter,pen:PenLine,comment:MessageSquareText,eraser:Eraser,'panel-left':PanelLeft,'panel-right':PanelRight,undo:Undo2,redo:Redo2,'chevron-left':ChevronLeft,'chevron-right':ChevronRight,plus:Plus,minus:Minus,rotate:RotateCw,lock:ShieldCheck,sparkle:Sparkles,help:CircleHelp,close:X,file:FileText,check:Check,'chevron-down':ChevronDown,expand:Maximize2,collapse:Minimize2,external:ArrowUpRight,trash:Trash2,notebook:NotebookPen,keyboard:Keyboard,saved:CheckCheck,loading:LoaderCircle,grid:LayoutGrid,outline:ListTree,edit:Pencil,sun:Sun,moon:Moon,monitor:Monitor};
+const icons = {book:BookOpen,bookmark:Bookmark,folder:FolderOpen,cursor:MousePointer2,highlight:Highlighter,pen:PenLine,comment:MessageSquareText,eraser:Eraser,'panel-left':PanelLeft,'panel-right':PanelRight,undo:Undo2,redo:Redo2,'chevron-left':ChevronLeft,'chevron-right':ChevronRight,plus:Plus,minus:Minus,lock:ShieldCheck,sparkle:Sparkles,help:CircleHelp,close:X,file:FileText,check:Check,'chevron-down':ChevronDown,expand:Maximize2,collapse:Minimize2,external:ArrowUpRight,trash:Trash2,notebook:NotebookPen,keyboard:Keyboard,saved:CheckCheck,loading:LoaderCircle,grid:LayoutGrid,outline:ListTree,edit:Pencil,sun:Sun,moon:Moon,monitor:Monitor};
 icons.settings = Settings;
 export function icon(name) {
   return createElement(icons[name] || MessageSquareText, {class:`lucide reader-icon icon-${name}`,width:20,height:20,'stroke-width':1.8,'aria-hidden':'true'}).outerHTML;

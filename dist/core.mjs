@@ -6,6 +6,25 @@ export const PALETTE = [
   { id: 'blue', label: '炭灰', fill: '#666666', ink: '#262626' },
 ];
 export const colorFor = id => PALETTE.find(c => c.id === id) || PALETTE[0];
+export const INK_PALETTE = [
+  { id: 'red', label: '红色', fill: '#ef4444', ink: '#ef4444' },
+  { id: 'green', label: '绿色', fill: '#22c55e', ink: '#22c55e' },
+  { id: 'blue', label: '蓝色', fill: '#3b82f6', ink: '#3b82f6' },
+  { id: 'yellow', label: '黄色', fill: '#facc15', ink: '#facc15' },
+];
+export const isInk = type => type === 'draw' || type === 'line';
+// Map the former pink ink ID to red without rewriting stored annotations.
+export const inkColorFor = id => INK_PALETTE.find(c => c.id === (id === 'pink' ? 'red' : id)) || INK_PALETTE[0];
+export const HIGHLIGHT_COLOR = Object.freeze({ id:'yellow', label:'荧光黄', fill:'#fff200', ink:'#a68b00' });
+export const annotationColorFor = note => note.type === 'highlight' ? HIGHLIGHT_COLOR : isInk(note.type) ? inkColorFor(note.color) : colorFor(note.color);
+export const inkPoints = note => note.type === 'line' ? [note.start, note.end] : note.points;
+
+// Constrain in viewport space, then store in PDF space to respect the PDF’s native page orientation and zoom.
+export function horizontalLineEnd(start, point, viewport) {
+  const [, y] = viewport.convertToViewportPoint(...start);
+  const [x] = viewport.convertToViewportPoint(...point);
+  return viewport.convertToPdfPoint(x, y);
+}
 export const clone = value => structuredClone(value);
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 
@@ -36,7 +55,8 @@ export function pointInPolygon(p, vertices) {
 export function hitAnnotation(note, point, tolerance = 6) {
   if (note.type === 'highlight') return note.quads.some(q => pointInPolygon(point, q));
   if (note.type === 'note') return Math.hypot(point[0]-note.point[0], point[1]-note.point[1]) < tolerance * 2;
-  return note.points.some((p, i) => i ? pointSegmentDistance(point, note.points[i-1], p) <= tolerance + note.width/2 : Math.hypot(point[0]-p[0], point[1]-p[1]) <= tolerance);
+  const points = inkPoints(note);
+  return points.some((p, i) => i ? pointSegmentDistance(point, points[i-1], p) <= tolerance + note.width/2 : Math.hypot(point[0]-p[0], point[1]-p[1]) <= tolerance);
 }
 export class History {
   constructor() { this.past = []; this.future = []; }
