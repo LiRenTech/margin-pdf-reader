@@ -1,4 +1,5 @@
 import { icon } from './icons.mjs';
+import { watchInkPointer } from './ink-pointer.mjs';
 import { initAnnotationSidebar } from './annotation-sidebar.mjs';
 import { initBookmarks } from './bookmarks.mjs';
 import { initSidebarResize } from './sidebar-resize.mjs';
@@ -71,7 +72,7 @@ let storageOK = true;
 storage.ready.catch(() => { storageOK = false; });
 const state = { pdf:null, id:null, name:'', annotations:[], bookmarks:[], history:new History(), page:1, tool:'select', color:'yellow', inkColor:'red', width:2,  zoom:'fit', views:[], selected:null, epoch:0, loading:false, demo:false };
 let selectionData=null, draft=null, editingNote=null, toastTimer, observer, thumbObserver, saveSerial=0, framePending=false, resizeTimer, dragDepth=0, openSerial=0;
-let renderActive=0;
+let renderActive=0, pendingRelayout=false;
 const toolIcons={select:'cursor',highlight:'highlight',draw:'pen',line:'minus',note:'comment',erase:'eraser'};
 const renderQueue = new Set();
 const bookmarks = initBookmarks({state, persist, notify, preparePlacement:()=>setTool('select'), navigate:navigateBookmark, syncPanels});
@@ -272,7 +273,9 @@ function onScroll(){
   });
 }
 function relayout(){
-  if(!state.pdf)return;cancelDraft();bookmarks.cancelPointer();clearSelection();const page=state.page;state.epoch++;renderQueue.clear();
+  if(!state.pdf)return;
+  if(draft){pendingRelayout=true;return;}
+  pendingRelayout=false;bookmarks.cancelPointer();clearSelection();const page=state.page;state.epoch++;renderQueue.clear();
   for(const v of state.views){v.renderTask?.cancel();v.textTask?.cancel();v.rendering=false;v.rendered=false;v.epoch=state.epoch;v.node.classList.remove('loaded');v.node.replaceChildren(el('span','page-number-watermark',String(v.number)));sizeView(v);}
   goToPage(page,false);onScroll();updateControls();
 }
@@ -299,10 +302,14 @@ async function focusAnnotation(id){
   $('notesList').querySelector(`[data-id="${id}"]`)?.scrollIntoView({block:'nearest'});
 }
 function pointForEvent(event,view){const r=view.node.getBoundingClientRect();return view.viewport.convertToPdfPoint(clamp(event.clientX-r.left,0,r.width),clamp(event.clientY-r.top,0,r.height));}
+function flushRelayout() {
+  if(pendingRelayout)requestAnimationFrame(()=>{if(pendingRelayout)relayout();});
+}
 function cancelDraft() {
   if(!draft)return;
   const stroke=draft;draft=null;stroke.path.remove();
   if(stroke.view.interaction.hasPointerCapture(stroke.pointerId))stroke.view.interaction.releasePointerCapture(stroke.pointerId);
+  flushRelayout();
 }
 function updateDraft(event) {
   const stroke=draft, view=stroke.view;
@@ -317,6 +324,20 @@ function updateDraft(event) {
   const points=inkPoints(stroke);
   stroke.path.setAttribute('d',pathData(points.length===1?[points[0],[points[0][0]+.1,points[0][1]]]:points,view.viewport));
 }
+function finishDraft(event) {
+  if(!draft)return;
+  if(event)updateDraft(event);
+  const stroke=draft;draft=null;stroke.path.remove();
+  if(stroke.view.interaction.hasPointerCapture(stroke.pointerId))stroke.view.interaction.releasePointerCapture(stroke.pointerId);
+  flushRelayout();
+  if(stroke.type==='line'&&Math.hypot(stroke.end[0]-stroke.start[0],stroke.end[1]-stroke.start[1])<.4)return;
+  // An interrupted press without movement is not a deliberate freehand dot.
+  if(!event&&stroke.type==='draw'&&stroke.points.length===1)return;
+  const geometry=stroke.type==='line'?{start:stroke.start,end:stroke.end}:{points:stroke.points};
+  addAnnotation({type:stroke.type,page:stroke.page,...geometry,width:stroke.width,color:stroke.color});
+}
+watchInkPointer(window,{pointerId:()=>draft?.pointerId,move:updateDraft,finish:finishDraft});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)finishDraft();});
 function bindPageInteraction(view){
   view.interaction.onpointerdown=e=>{
     if(bookmarks.isPlacing()){bookmarks.pointerDown(e,view);return;}
@@ -330,19 +351,10 @@ function bindPageInteraction(view){
     }else if(state.tool==='note'){editAnnotation({type:'note',page:view.number,point:pointForEvent(e,view),text:'',color:state.color});}
     else if(state.tool==='erase'){const p=pointForEvent(e,view),note=[...state.annotations].reverse().find(a=>a.page===view.number&&hitAnnotation(a,p,7/view.viewport.scale));if(note)removeAnnotation(note.id);else notify('点击已有的高亮、笔迹或批注来删除',1500);}
   };
-  view.interaction.onpointermove=e=>{if(bookmarks.isPlacing()){bookmarks.pointerMove(e);return;}if(draft?.view===view&&draft.pointerId===e.pointerId)updateDraft(e);};
-  view.interaction.onpointerup=e=>{
-    if(bookmarks.isPlacing()){bookmarks.pointerUp(e,view);return;}
-    if(draft?.view!==view||draft.pointerId!==e.pointerId)return;
-    updateDraft(e);
-    const stroke=draft;draft=null;stroke.path.remove();
-    if(view.interaction.hasPointerCapture(e.pointerId))view.interaction.releasePointerCapture(e.pointerId);
-    if(stroke.type==='line'&&Math.hypot(stroke.end[0]-stroke.start[0],stroke.end[1]-stroke.start[1])<.4)return;
-    const geometry=stroke.type==='line'?{start:stroke.start,end:stroke.end}:{points:stroke.points};
-    addAnnotation({type:stroke.type,page:stroke.page,...geometry,width:stroke.width,color:stroke.color});
-  };
-  const cancel=e=>{bookmarks.cancelPointer();if(draft?.view===view&&draft.pointerId===e.pointerId)cancelDraft();};
-  view.interaction.onpointercancel=cancel;view.interaction.onlostpointercapture=cancel;
+  view.interaction.onpointermove=e=>{if(bookmarks.isPlacing())bookmarks.pointerMove(e);};
+  view.interaction.onpointerup=e=>{if(bookmarks.isPlacing())bookmarks.pointerUp(e,view);};
+  view.interaction.onpointercancel=()=>bookmarks.cancelPointer();
+  view.interaction.onlostpointercapture=()=>bookmarks.cancelPointer();
 }
 
 function captureSelection(){
