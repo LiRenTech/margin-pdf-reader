@@ -1,3 +1,4 @@
+import { initTransfer } from './transfer-ui.mjs';
 import { icon } from './icons.mjs';
 import { mergeHighlight, highlightPath } from './highlights.mjs';
 import { initEraser } from './eraser.mjs';
@@ -78,7 +79,7 @@ let renderActive=0, pendingRelayout=false;
 const toolIcons={select:'cursor',highlight:'highlight',draw:'pen',line:'minus',note:'comment',erase:'eraser'};
 const renderQueue = new Set();
 const eraser = initEraser({state,commit,onEnd:flushRelayout});
-const bookmarks = initBookmarks({state, persist, notify, preparePlacement:()=>setTool('select'), navigate:navigateBookmark, syncPanels});
+const bookmarks = initBookmarks({state, commit, notify, preparePlacement:()=>setTool('select'), navigate:navigateBookmark, syncPanels});
 const annotationSidebar = initAnnotationSidebar({state, navigate:goToPage, focusAnnotation, editAnnotation, removeText:removeTextAnnotation, setTool, notify, syncPanels});
 function svgEl(name, attrs={}) { const el=document.createElementNS(SVG,name); Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,v)); return el; }
 function el(name, cls, text) { const node=document.createElement(name); if(cls)node.className=cls; if(text!==undefined)node.textContent=text; return node; }
@@ -92,9 +93,10 @@ async function persist() {
   try { await storage.put('notes',record); }
   catch { if(serial===saveSerial){notify('笔记未能保存：请检查浏览器存储空间。',5000);} }
 }
-function commit(change) { state.history.record(state.annotations); change(); state.selected=null; refreshAnnotations(); persist(); }
-function undo() { eraser.cancel();const notes=state.history.undo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
-function redo() { eraser.cancel();const notes=state.history.redo(state.annotations); if(notes){state.annotations=notes;state.selected=null;refreshAnnotations();persist();} }
+function historySnapshot(){return {annotations:state.annotations,bookmarks:state.bookmarks};}
+function commit(change) { state.history.record(historySnapshot()); change(); state.selected=null; refreshAnnotations(); bookmarks.refresh(); persist(); }
+function undo() { eraser.cancel();bookmarks.cancelPlacement();const notes=state.history.undo(historySnapshot()); if(notes){Object.assign(state,notes);state.selected=null;refreshAnnotations();bookmarks.refresh();persist();} }
+function redo() { eraser.cancel();bookmarks.cancelPlacement();const notes=state.history.redo(historySnapshot()); if(notes){Object.assign(state,notes);state.selected=null;refreshAnnotations();bookmarks.refresh();persist();} }
 function addAnnotation(annotation) { commit(()=>state.annotations.push({id:crypto.randomUUID(),color:state.color,createdAt:Date.now(),...annotation})); }
 function removeAnnotation(id) { commit(()=>state.annotations=state.annotations.filter(a=>a.id!==id)); }
 function removeTextAnnotation(note) {
@@ -248,7 +250,7 @@ async function buildOutline(doc,epoch){
 }
 function updateControls(){
   annotationSidebar.updateCurrentPage();
-  document.querySelectorAll('[data-tool], #colorControl, #pageNumber, #zoomIn, #zoomOut, #zoomLabel').forEach(control=>{control.disabled=!state.pdf;});
+  document.querySelectorAll('[data-tool], #colorControl, #pageNumber, #zoomIn, #zoomOut, #zoomLabel, #transferButton').forEach(control=>{control.disabled=!state.pdf;});
   $('pageNumber').value=state.pdf?state.page:'';$('previousPage').disabled=state.page<=1;$('nextPage').disabled=!state.pdf||state.page>=state.pdf.numPages;
   $('undoButton').disabled=!state.history.past.length;$('redoButton').disabled=!state.history.future.length;
   $('zoomLabel').textContent=state.zoom==='fit'?'适宽':`${Math.round(state.zoom*100)}%`;
@@ -394,6 +396,8 @@ const closeNote=()=>{$('noteDialog').close();editingNote=null;};$('cancelNote').
 function updateNoteCount(){$('noteCharCount').textContent=`${$('noteText').value.length.toLocaleString('en-US')} / 20,000`;}
 $('noteText').oninput=updateNoteCount;
 $('noteText').onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){$('noteForm').requestSubmit();}};
+
+initTransfer({state,commit,prepare:()=>setTool('select'),notify});
 
 $('openButton').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{openFile(e.target.files[0]);e.target.value='';};$('emptyOpenButton').onclick=()=>$('fileInput').click();
 $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool);};

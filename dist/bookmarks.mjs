@@ -23,7 +23,7 @@ export function bookmarkSymbol(name) {
   return svg;
 }
 
-export function initBookmarks({ state, persist, notify, preparePlacement, navigate, syncPanels }) {
+export function initBookmarks({ state, commit, notify, preparePlacement, navigate, syncPanels }) {
   let placement = null, pointer = null, editor = null, selectedId = null;
   let navigationSerial = 0;
 
@@ -56,10 +56,7 @@ export function initBookmarks({ state, persist, notify, preparePlacement, naviga
     renderList();
     state.views.forEach(paintPage);
   }
-  function save() {
-    refresh();
-    persist();
-  }
+  function save(change) { commit(change); }
   function editName(bookmark = null) {
     if (!state.pdf || state.loading) return;
     cancelPlacement();
@@ -83,8 +80,7 @@ export function initBookmarks({ state, persist, notify, preparePlacement, naviga
   function remove(bookmark) {
     if (placement?.id === bookmark.id) cancelPlacement();
     if (selectedId === bookmark.id) selectedId = null;
-    state.bookmarks = state.bookmarks.filter(item => item.id !== bookmark.id);
-    save();
+    save(() => { state.bookmarks = state.bookmarks.filter(item => item.id !== bookmark.id); });
     notify('书签已删除');
     $('addBookmark').focus({ preventScroll:true });
   }
@@ -180,17 +176,18 @@ export function initBookmarks({ state, persist, notify, preparePlacement, naviga
     const position = { page:view.number, ...bookmarkPosition(event.clientX,event.clientY,view.node.getBoundingClientRect()) };
     const pending = placement;
     cancelPlacement();
-    if (pending.id) {
-      const bookmark = state.bookmarks.find(item => item.id === pending.id);
-      if (!bookmark) return;
-      Object.assign(bookmark, position, { updatedAt:Date.now() });
-      selectedId = bookmark.id;
-    } else {
-      const bookmark = { id:crypto.randomUUID(), name:pending.name, ...position, createdAt:Date.now() };
-      state.bookmarks.push(bookmark);
-      selectedId = bookmark.id;
-    }
-    save();
+    save(() => {
+      if (pending.id) {
+        const bookmark = state.bookmarks.find(item => item.id === pending.id);
+        if (!bookmark) return;
+        Object.assign(bookmark, position, { updatedAt:Date.now() });
+        selectedId = bookmark.id;
+      } else {
+        const bookmark = { id:crypto.randomUUID(), name:pending.name, ...position, createdAt:Date.now() };
+        state.bookmarks.push(bookmark);
+        selectedId = bookmark.id;
+      }
+    });
     notify(pending.id ? '书签位置已更新，列表已重新排序' : '书签已添加');
   }
   function reset() {
@@ -215,8 +212,7 @@ export function initBookmarks({ state, persist, notify, preparePlacement, naviga
     if (id) {
       const bookmark = state.bookmarks.find(item => item.id === id);
       if (!bookmark) return;
-      Object.assign(bookmark, { name, updatedAt:Date.now() });
-      save();
+      save(() => Object.assign(bookmark, { name, updatedAt:Date.now() }));
       $('bookmarkList').querySelector(`[data-bookmark-id="${id}"] [data-action="rename"]`)?.focus({ preventScroll:true });
     } else beginPlacement({ name });
   };

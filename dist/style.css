@@ -188,3 +188,12 @@ body.header-closed .sidebar-reopen{top:12px}
 /* Erasing is a temporary overlay; originals remain until pointer release. */
 .eraser-layer{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none;filter:none;mix-blend-mode:normal}
 .tool-erase .interaction-layer{cursor:crosshair;touch-action:none}
+
+.transfer-dialog .modal-content{max-width:600px;max-height:calc(100dvh - 32px)}
+.transfer-tabs,.transfer-actions{display:flex;gap:8px}.transfer-tabs .btn{flex:1}.transfer-tabs [aria-pressed=true]{background:var(--accent);border-color:var(--ring)}
+.transfer-dialog .transfer-hint{font-size:12px;line-height:1.8;color:var(--muted-foreground);margin:14px 0}
+.transfer-string.textarea{display:block;width:100%;height:160px;min-height:90px;resize:vertical;font-size:13px;line-height:1.7;word-break:break-all;background:var(--background);color:var(--foreground);padding:12px}
+.transfer-actions{justify-content:flex-end;margin-top:14px}.transfer-actions .btn,.transfer-tabs .btn{font-size:12px}
+.transfer-offset{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:12px;margin-top:12px}.transfer-offset .input{width:90px}.transfer-offset span{font-size:11px;color:var(--muted-foreground)}
+.transfer-preview{margin-top:12px;padding:12px;border:1px solid var(--border);border-radius:8px;font-size:12px;line-height:1.8}.transfer-preview label{display:flex;align-items:center;gap:6px;margin-top:8px}
+.transfer-status{min-height:20px;font-size:12px;line-height:1.7;color:var(--muted-foreground);margin:14px 0 0}.transfer-dialog .modal-content>header{padding-right:30px}.transfer-dialog #closeTransfer{position:absolute;right:15px;top:15px}
