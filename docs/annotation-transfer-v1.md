@@ -1,6 +1,6 @@
 # 批注字符串协议 v1
 
-入口：顶栏「批注导入 / 导出」，打开即自动生成字符串，右上角叉号关闭。实现位于 `dist/transfer-codec.mjs`、`transfer-model.mjs`、`transfer-worker.mjs`、`transfer-ui.mjs`。协议以 `阅1` 开头；未来不兼容变化必须更换版本前缀。
+入口：顶栏「批注导入 / 导出」，打开即自动生成字符串，右上角叉号关闭。实现位于 `src/reader/transfer-codec.mjs`、`transfer-model.mjs`、`transfer-worker.mjs`、`transfer-ui.mjs`。协议以 `阅1` 开头；未来不兼容变化必须更换版本前缀。
 
 ## 目标与边界
 

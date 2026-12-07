@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { History, rectangleToQuad, quadToPoints, hitAnnotation, horizontalLineEnd, inkPoints, annotationColorFor, INK_PALETTE } from '../dist/core.mjs';
+import { History, rectangleToQuad, quadToPoints, hitAnnotation, horizontalLineEnd, inkPoints, annotationColorFor, INK_PALETTE } from '../src/reader/core.mjs';
 
 test('undo/redo preserves edited text and clearing redo creates a new branch',()=>{
   const h=new History();const first=[{id:'n',type:'note',text:'first'}];h.record([]);h.record(first);

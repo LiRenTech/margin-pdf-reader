@@ -3,7 +3,7 @@ from reportlab.lib.colors import HexColor
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from pathlib import Path
 
-OUTPUT = Path(__file__).resolve().parents[1] / 'dist/assets/welcome.pdf'
+OUTPUT = Path(__file__).resolve().parents[1] / 'public/assets/welcome.pdf'
 c = canvas.Canvas(str(OUTPUT), pagesize=(612, 792), pageCompression=1)
 c.setTitle('The Art of Deliberate Reading')
 c.setAuthor('Margin / Yuejian')

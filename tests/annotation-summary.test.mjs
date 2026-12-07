@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { annotationGroups } from '../dist/annotation-summary.mjs';
+import { annotationGroups } from '../src/reader/annotation-summary.mjs';
 
 const samples = [
   {id:'h3',type:'highlight',page:3,createdAt:1},

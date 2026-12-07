@@ -3,20 +3,20 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 
-test('vendored PDF.js renders a PDF without native Map upsert APIs', async () => {
+test('PDF.js renders a PDF without native Map upsert APIs', async () => {
   // This test file runs in its own process. Remove native implementations before
   // importing PDF.js to reproduce the missing APIs on older iPad Safari.
   for (const prototype of [Map.prototype, WeakMap.prototype]) {
     delete prototype.getOrInsert;
     delete prototype.getOrInsertComputed;
   }
-  const pdfjs = await import('../dist/vendor/pdf.mjs');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('../dist/vendor/pdf.worker.mjs', import.meta.url).href;
-  const data = new Uint8Array(await readFile(new URL('../dist/assets/welcome.pdf', import.meta.url)));
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL(import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href;
+  const data = new Uint8Array(await readFile(new URL('../public/assets/welcome.pdf', import.meta.url)));
   const task = pdfjs.getDocument({
     data,
-    standardFontDataUrl: new URL('../dist/vendor/standard_fonts/', import.meta.url).pathname,
-    cMapUrl: new URL('../dist/vendor/cmaps/', import.meta.url).pathname,
+    standardFontDataUrl: new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url).pathname,
+    cMapUrl: new URL('../node_modules/pdfjs-dist/cmaps/', import.meta.url).pathname,
     cMapPacked: true,
     isEvalSupported: false,
   });
@@ -41,9 +41,9 @@ test('vendored PDF.js renders a PDF without native Map upsert APIs', async () =>
   }
 });
 
-test('vendored PDF worker installs compatibility APIs in its own realm', () => {
+test('PDF worker installs compatibility APIs in its own realm', () => {
   // A browser Worker cannot inherit polyfills installed by the display library.
-  const workerUrl = new URL('../dist/vendor/pdf.worker.mjs', import.meta.url).href;
+  const workerUrl = new URL(import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href;
   execFileSync(process.execPath, ['--input-type=module', '-e', `
     import assert from 'node:assert/strict';
     delete Map.prototype.getOrInsertComputed;

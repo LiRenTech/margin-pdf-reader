@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchInkPointer } from '../dist/ink-pointer.mjs';
+import { watchInkPointer } from '../src/reader/ink-pointer.mjs';
 
 function gesture() {
   const target=new EventTarget(),saved=[];

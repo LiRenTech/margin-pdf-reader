@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { eraserHits } from '../dist/eraser-geometry.mjs';
+import { eraserHits } from '../src/reader/eraser-geometry.mjs';
 const line={type:'line',start:[50,0],end:[50,100],width:2};
 test('a fast eraser segment catches a stroke crossed between samples',()=>{
   assert.equal(eraserHits(line,[0,50],[100,50],2),true);

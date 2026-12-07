@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bookmarkColor, bookmarkPosition, compareBookmarks } from '../dist/bookmark-core.mjs';
+import { bookmarkColor, bookmarkPosition, compareBookmarks } from '../src/reader/bookmark-core.mjs';
 
 test('bookmark positions are zoom-independent fractions from the displayed page top-left', () => {
   const original = bookmarkPosition(250, 460, { left:100, top:60, width:600, height:800 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { watchEraserPointer } from '../dist/eraser-pointer.mjs';
+import { watchEraserPointer } from '../src/reader/eraser-pointer.mjs';
 
 function fixture(){
   const target=new EventTarget(),saved=[],tasks=new Map();let gesture=null,serial=0;

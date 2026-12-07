@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {denseEncode,denseDecode,encodeTransfer,decodeTransfer,pack,unpack,MAX_BYTES} from '../dist/transfer-codec.mjs';
-import {frameFor,mapItem,prepareImport,collectTransfer} from '../dist/transfer-model.mjs';
+import {denseEncode,denseDecode,encodeTransfer,decodeTransfer,pack,unpack,MAX_BYTES} from '../src/reader/transfer-codec.mjs';
+import {frameFor,mapItem,prepareImport,collectTransfer} from '../src/reader/transfer-model.mjs';
 const frame=[600,800,1,0,0,-1,0,800],time=1733000000123;
 const common={page:1,frame:0,color:'yellow',createdAt:time};
 function fixture(){return {pages:5,frames:[[...frame]],items:[

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { highlightUnion, mergeHighlight, highlightPath } from '../dist/highlights.mjs';
+import { highlightUnion, mergeHighlight, highlightPath } from '../src/reader/highlights.mjs';
 const q=(x0,y0,x1,y1)=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
 const note=(id,quads,extra={})=>({id,type:'highlight',page:1,quads,quote:id,createdAt:1,...extra});
 const area=quads=>quads.reduce((sum,quad)=>sum+(quad[1][0]-quad[0][0])*(quad[2][1]-quad[1][1]),0);
