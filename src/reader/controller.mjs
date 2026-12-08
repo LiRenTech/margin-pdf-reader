@@ -6,6 +6,11 @@ import { watchInkPointer } from './ink-pointer.mjs';
 import { initAnnotationSidebar } from './annotation-sidebar.mjs';
 import { initBookmarks } from './bookmarks.mjs';
 import { initSidebarResize } from './sidebar-resize.mjs';
+import {
+  bindViewportControls,
+  captureViewportAnchor,
+  restoreViewportAnchor,
+} from './viewport-controls.mjs';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.mjs?url';
 import { createScope } from './lifecycle.mjs';
@@ -73,6 +78,7 @@ export function createReader(root, store) {
     openSerial = 0;
   let renderActive = 0,
     pendingRelayout = false;
+  let zoomMotion = null;
   const syncSidebarWidths = initSidebarResize({
     root,
     scope,
@@ -332,6 +338,8 @@ export function createReader(root, store) {
         await loadingTask.destroy();
         return;
       }
+      stopZoomAnimation();
+      stopPan();
       observer?.disconnect();
       thumbObserver?.disconnect();
       renderQueue.clear();
@@ -467,13 +475,14 @@ export function createReader(root, store) {
     const padding = innerWidth <= 590 ? 20 : innerWidth <= 800 ? 32 : innerWidth <= 1150 ? 48 : 68;
     return clamp(((availableWidth ?? $('readerScroll').clientWidth) - padding) / width, 0.2, 1.55);
   }
-  function sizeView(view, availableWidth) {
-    const scale = scaleFor(view, availableWidth);
+  function sizeView(view, availableWidth, scale = scaleFor(view, availableWidth)) {
     const viewport = view.page?.getViewport({ scale });
     const width = viewport?.width || view.baseWidth * scale;
     const height = viewport?.height || view.baseHeight * scale;
     view.node.style.width = `${width}px`;
     view.node.style.height = `${height}px`;
+    view.displayScale = scale;
+    if (view.content) view.content.style.transform = `scale(${scale / view.contentScale})`;
     if (viewport) view.viewport = viewport;
     view.node.style.setProperty('--scale-factor', scale);
     view.node.style.setProperty('--total-scale-factor', scale);
@@ -504,11 +513,12 @@ export function createReader(root, store) {
     });
   }
   function queueRender(view) {
-    if (!view || view.rendered || view.rendering) return;
+    if (zoomMotion || !view || view.rendered || view.rendering) return;
     renderQueue.add(view);
     drainRenders();
   }
   function drainRenders() {
+    if (zoomMotion) return;
     while (renderActive < 2 && renderQueue.size) {
       const view = renderQueue.values().next().value;
       renderQueue.delete(view);
@@ -521,7 +531,7 @@ export function createReader(root, store) {
     }
   }
   async function renderPage(view) {
-    if (!view || view.rendered || view.rendering || !state.pdf) return;
+    if (zoomMotion || !view || view.rendered || view.rendering || !state.pdf) return;
     const epoch = state.epoch;
     view.rendering = true;
     view.epoch = epoch;
@@ -535,7 +545,13 @@ export function createReader(root, store) {
       sizeView(view);
       const viewport = view.viewport;
       const canvas = el('canvas', 'page-canvas');
-      const dpr = Math.min(devicePixelRatio || 1, 2);
+      // Keep 500% zoom usable on Retina displays and large PDF sheets.
+      const dpr = Math.min(
+        devicePixelRatio || 1,
+        2,
+        Math.sqrt(16_000_000 / (viewport.width * viewport.height)),
+        8192 / Math.max(viewport.width, viewport.height),
+      );
       canvas.width = Math.floor(viewport.width * dpr);
       canvas.height = Math.floor(viewport.height * dpr);
       const text = el('div', 'textLayer');
@@ -558,7 +574,12 @@ export function createReader(root, store) {
       const markers = el('div', 'note-markers'),
         bookmarkMarkers = el('div', 'bookmark-markers'),
         interaction = el('div', 'interaction-layer');
-      view.node.replaceChildren(
+      const contentLayer = el('div', 'page-content');
+      contentLayer.style.width = `${viewport.width}px`;
+      contentLayer.style.height = `${viewport.height}px`;
+      contentLayer.style.setProperty('--scale-factor', viewport.scale);
+      contentLayer.style.setProperty('--total-scale-factor', viewport.scale);
+      contentLayer.append(
         canvas,
         svg,
         highlightSvg,
@@ -569,15 +590,6 @@ export function createReader(root, store) {
         eraseSvg,
         interaction,
       );
-      Object.assign(view, {
-        svg,
-        highlightSvg,
-        inkSvg,
-        eraseSvg,
-        markers,
-        bookmarkMarkers,
-        interaction,
-      });
       view.renderTask = view.page.render({
         canvas,
         viewport,
@@ -594,6 +606,19 @@ export function createReader(root, store) {
       });
       await view.textTask.render();
       if (epoch !== state.epoch) return;
+      // Swap only once canvas and text are ready; the previous frame stays visible.
+      view.node.replaceChildren(contentLayer);
+      Object.assign(view, {
+        content: contentLayer,
+        contentScale: viewport.scale,
+        svg,
+        highlightSvg,
+        inkSvg,
+        eraseSvg,
+        markers,
+        bookmarkMarkers,
+        interaction,
+      });
       view.rendered = true;
       view.node.classList.add('loaded');
       paintPage(view);
@@ -770,19 +795,9 @@ export function createReader(root, store) {
       }
     });
   }
-  function relayout() {
-    if (!state.pdf) return;
-    if (draft || eraser.isActive() || document.body.classList.contains('resizing-sidebar')) {
-      pendingRelayout = true;
-      return;
-    }
-    pendingRelayout = false;
-    bookmarks.cancelPointer();
-    clearSelection();
-    const page = state.page;
+  function invalidatePages() {
     state.epoch++;
     renderQueue.clear();
-    const availableWidth = $('readerScroll').clientWidth;
     for (const v of state.views) {
       v.renderTask?.cancel();
       v.textTask?.cancel();
@@ -790,18 +805,95 @@ export function createReader(root, store) {
       v.rendered = false;
       v.epoch = state.epoch;
       v.node.classList.remove('loaded');
-      v.node.replaceChildren(el('span', 'page-number-watermark', String(v.number)));
+    }
+  }
+  function relayout() {
+    if (!state.pdf) return;
+    if (zoomMotion) {
+      pendingRelayout = true;
+      return;
+    }
+    if (draft || eraser.isActive() || document.body.classList.contains('resizing-sidebar')) {
+      pendingRelayout = true;
+      return;
+    }
+    pendingRelayout = false;
+    bookmarks.cancelPointer();
+    clearSelection();
+    const anchor = captureViewportAnchor($('readerScroll'), state.views);
+    invalidatePages();
+    const availableWidth = $('readerScroll').clientWidth;
+    for (const v of state.views) {
       sizeView(v, availableWidth);
     }
-    goToPage(page, false);
+    restoreViewportAnchor($('readerScroll'), anchor);
     onScroll();
     updateControls();
   }
-  function setZoom(value) {
-    if (!state.pdf) return;
-    state.zoom = value === 'fit' ? 'fit' : clamp(value, 0.35, 2.5);
-    relayout();
+  function stopZoomAnimation() {
+    zoomMotion = null;
+    $('pages').classList.remove('is-zooming');
   }
+  function finishZoom() {
+    stopZoomAnimation();
+    pendingRelayout = false;
+    onScroll();
+    updateControls();
+  }
+  function setZoom(value, point) {
+    if (!state.pdf || state.loading || (value !== 'fit' && !Number.isFinite(value))) return;
+    const target = value === 'fit' ? 'fit' : clamp(value, 0.05, 5);
+    if (target === state.zoom && target !== 'fit') return;
+    cancelDraft();
+    eraser.cancel();
+    bookmarks.cancelPointer();
+    clearSelection();
+    const scroller = $('readerScroll');
+    const anchor = captureViewportAnchor(scroller, state.views, point);
+    const starts = state.views.map((view) => view.displayScale);
+    stopZoomAnimation();
+    invalidatePages();
+    state.zoom = target;
+    publish();
+    const width = scroller.clientWidth;
+    const targets = state.views.map((view) => scaleFor(view, width));
+    const motion = { start: performance.now() };
+    zoomMotion = motion;
+    $('pages').classList.add('is-zooming');
+    const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180;
+    function step(now) {
+      if (zoomMotion !== motion) return;
+      const progress = duration ? Math.min(1, (now - motion.start) / duration) : 1;
+      const eased = 1 - (1 - progress) ** 3;
+      state.views.forEach((view, index) =>
+        sizeView(view, width, starts[index] + (targets[index] - starts[index]) * eased),
+      );
+      restoreViewportAnchor(scroller, anchor);
+      if (progress < 1) scope.frame(step);
+      else {
+        const needsRelayout = pendingRelayout;
+        finishZoom();
+        if (needsRelayout) relayout();
+      }
+    }
+    scope.frame(step);
+  }
+  const stopPan = bindViewportControls({
+    scope,
+    scroller: $('readerScroll'),
+    canInteract: () => Boolean(state.pdf && !state.loading),
+    zoomByWheel: (factor, point) => setZoom(scaleFor(state.views[state.page - 1]) * factor, point),
+    onPanStart() {
+      if (zoomMotion) {
+        state.zoom = state.views[state.page - 1].displayScale;
+        finishZoom();
+      }
+      cancelDraft();
+      eraser.cancel();
+      bookmarks.cancelPointer();
+      clearSelection();
+    },
+  });
 
   function paintPage(view) {
     if (!view.svg || !view.rendered) return;
@@ -1341,6 +1433,8 @@ export function createReader(root, store) {
     dispose() {
       if (scope.disposed) return;
       ++openSerial;
+      stopZoomAnimation();
+      stopPan();
       state.epoch++;
       pendingRelayout = false;
       cancelDraft();

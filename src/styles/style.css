@@ -553,6 +553,21 @@ body.notes-closed .notes-sidebar {
   scrollbar-width: thin;
   scrollbar-color: #c9c9c9 transparent;
   overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.reader-scroll.is-panning,
+.reader-scroll.is-panning * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+.pages.is-zooming .pdf-page *,
+.pdf-page:not(.loaded) .page-content * {
+  pointer-events: none !important;
+}
+.page-content {
+  position: absolute;
+  inset: 0;
+  transform-origin: top left;
 }
 .pages {
   padding: 30px 34px 70px;
@@ -574,7 +589,7 @@ body.notes-closed .notes-sidebar {
   overflow: hidden;
   outline: 1px solid #36363605;
 }
-.pdf-page > .page-canvas {
+.pdf-page .page-canvas {
   position: absolute;
   inset: 0;
   width: 100%;

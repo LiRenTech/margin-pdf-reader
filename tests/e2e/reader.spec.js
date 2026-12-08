@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 const pdf = fileURLToPath(new URL('../../public/assets/welcome.pdf', import.meta.url));
+const zoomModifier = process.platform === 'darwin' ? 'Meta' : 'Control';
 
 test.beforeEach(async ({ page }) => {
   const errors = [];
@@ -38,6 +39,183 @@ async function stroke(page, tool = 'line') {
   await page.mouse.move(bounds.x + 210, bounds.y + 150, { steps: 6 });
   await page.mouse.up();
 }
+
+async function waitForZoom(page) {
+  await expect(page.locator('#pages')).not.toHaveClass(/is-zooming/);
+  await expect(page.locator('.pdf-page.loaded').first()).toBeVisible();
+}
+
+for (const platform of ['macOS', 'Windows', 'Linux']) {
+  test(`${platform} wheel zoom uses only the platform modifier`, async ({ page }) => {
+    await page.addInitScript((platform) => {
+      Object.defineProperty(navigator, 'userAgentData', {
+        value: { platform },
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'platform', {
+        value:
+          platform === 'macOS' ? 'MacIntel' : platform === 'Windows' ? 'Win32' : 'Linux x86_64',
+        configurable: true,
+      });
+    }, platform);
+    await page.reload();
+    await openPdf(page);
+    const accepted = platform === 'macOS' ? 'metaKey' : 'ctrlKey';
+    const ignored = platform === 'macOS' ? 'ctrlKey' : 'metaKey';
+    const wheel = (modifier) =>
+      page.locator('#readerScroll').evaluate((node, modifier) => {
+        const rect = node.getBoundingClientRect();
+        const event = new WheelEvent('wheel', {
+          bubbles: true,
+          cancelable: true,
+          deltaY: -120,
+          clientX: rect.left + 300,
+          clientY: rect.top + 300,
+          [modifier]: true,
+        });
+        node.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, modifier);
+    expect(await wheel(ignored)).toBe(false);
+    await expect(page.locator('#zoomLabel')).toHaveText('适宽');
+    expect(await wheel(accepted)).toBe(true);
+    await expect(page.locator('#zoomLabel')).not.toHaveText('适宽');
+    await waitForZoom(page);
+  });
+}
+
+test('zoom buttons animate existing content and preserve the viewport center', async ({ page }) => {
+  await openPdf(page);
+  const result = await page.evaluate(async () => {
+    const scroller = document.querySelector('#readerScroll');
+    const sheet = document.querySelector('.pdf-page');
+    scroller.scrollTop = 200;
+    const centerY = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
+    const before = sheet.getBoundingClientRect();
+    const anchor = (centerY - before.top) / before.height;
+    const canvas = sheet.querySelector('canvas');
+    const widths = [];
+    document.querySelector('#zoomIn').click();
+    const immediateWidth = sheet.getBoundingClientRect().width;
+    const start = performance.now();
+    while (performance.now() - start < 120) {
+      await new Promise(requestAnimationFrame);
+      widths.push(sheet.getBoundingClientRect().width);
+    }
+    const retainedCanvas = canvas.isConnected;
+    while (document.querySelector('#pages').classList.contains('is-zooming'))
+      await new Promise(requestAnimationFrame);
+    const after = sheet.getBoundingClientRect();
+    return {
+      before: before.width,
+      immediateWidth,
+      widths,
+      retainedCanvas,
+      after: after.width,
+      drift: Math.abs(after.top + anchor * after.height - centerY),
+    };
+  });
+  expect(result.immediateWidth).toBeCloseTo(result.before, 1);
+  expect(result.retainedCanvas).toBe(true);
+  expect(result.widths.some((width) => width > result.before && width < result.after)).toBe(true);
+  expect(result.drift).toBeLessThan(2);
+  await waitForZoom(page);
+  await page.locator('#zoomLabel').click();
+  await expect(page.locator('#zoomLabel')).toHaveText('适宽');
+  await waitForZoom(page);
+});
+
+test('platform modifier wheel zooms around the pointer, clamps at 5–500%, and leaves ordinary scrolling intact', async ({
+  page,
+}) => {
+  await openPdf(page);
+  const bounds = await page.locator('#readerScroll').boundingBox();
+  const pointer = { x: bounds.x + bounds.width * 0.65, y: bounds.y + 320 };
+  const pointOnPage = () =>
+    page
+      .locator('.pdf-page')
+      .first()
+      .evaluate((sheet, point) => {
+        const rect = sheet.getBoundingClientRect();
+        return { x: (point.x - rect.left) / rect.width, y: (point.y - rect.top) / rect.height };
+      }, pointer);
+  const before = await pointOnPage();
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.keyboard.down(zoomModifier);
+  await page.mouse.wheel(0, -180);
+  await expect(page.locator('#zoomLabel')).not.toHaveText('适宽');
+  await waitForZoom(page);
+  const after = await pointOnPage();
+  expect(after.x).toBeCloseTo(before.x, 2);
+  expect(after.y).toBeCloseTo(before.y, 2);
+  for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -600);
+  await expect(page.locator('#zoomLabel')).toHaveText('500%');
+  await waitForZoom(page);
+  await page.mouse.wheel(0, -120);
+  await expect(page.locator('#zoomLabel')).toHaveText('500%');
+  const canvasSize = await page
+    .locator('.pdf-page canvas')
+    .first()
+    .evaluate((canvas) => canvas.width * canvas.height);
+  expect(canvasSize).toBeLessThanOrEqual(16_000_000);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 600);
+  await expect(page.locator('#zoomLabel')).toHaveText('5%');
+  await waitForZoom(page);
+  await page.mouse.wheel(0, 120);
+  await expect(page.locator('#zoomLabel')).toHaveText('5%');
+  await page.keyboard.up(zoomModifier);
+  await page.locator('#zoomLabel').click();
+  await waitForZoom(page);
+  await page.mouse.move(pointer.x, pointer.y);
+  await page.locator('#readerScroll').evaluate((node) => {
+    node.scrollTop = 0;
+  });
+  const scrollBefore = await page.locator('#readerScroll').evaluate((node) => node.scrollTop);
+  await page.mouse.wheel(0, 250);
+  await expect
+    .poll(() => page.locator('#readerScroll').evaluate((node) => node.scrollTop))
+    .toBeGreaterThan(scrollBefore);
+  await expect(page.locator('#zoomLabel')).toHaveText('适宽');
+});
+
+test('middle drag pans both axes in annotation mode and releases cleanly', async ({ page }) => {
+  await openPdf(page);
+  const bounds = await page.locator('#readerScroll').boundingBox();
+  await page.mouse.move(bounds.x + 300, bounds.y + 300);
+  await page.keyboard.down(zoomModifier);
+  await page.mouse.wheel(0, -450);
+  await page.keyboard.up(zoomModifier);
+  await waitForZoom(page);
+  await page.locator('[data-tool="draw"]').click();
+  const scroller = page.locator('#readerScroll');
+  await scroller.evaluate((node) => {
+    node.scrollLeft = 250;
+    node.scrollTop = 350;
+  });
+  const position = () => scroller.evaluate((node) => ({ x: node.scrollLeft, y: node.scrollTop }));
+  const before = await position();
+  await page.mouse.move(bounds.x + 300, bounds.y + 300);
+  await page.mouse.down({ button: 'middle' });
+  await expect(scroller).toHaveClass(/is-panning/);
+  await page.mouse.move(bounds.x + 180, bounds.y + 220, { steps: 6 });
+  await page.mouse.up({ button: 'middle' });
+  await expect(scroller).not.toHaveClass(/is-panning/);
+  const after = await position();
+  expect(after.x - before.x).toBeCloseTo(120, 0);
+  expect(after.y - before.y).toBeCloseTo(80, 0);
+  await page.mouse.move(bounds.x + 100, bounds.y + 140);
+  expect(await position()).toEqual(after);
+  await expect(page.locator('#notesCount')).toHaveText('0');
+  // A lost window focus must end the gesture even without a pointerup.
+  await page.mouse.down({ button: 'middle' });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(scroller).not.toHaveClass(/is-panning/);
+  await page.mouse.up({ button: 'middle' });
+  await page.locator('#zoomLabel').click();
+  await waitForZoom(page);
+  await stroke(page);
+  await expect(page.locator('#notesCount')).toHaveText('1');
+});
 
 test('subpath build opens PDF, draws once, undoes, exports, and restores stored notes', async ({
   page,

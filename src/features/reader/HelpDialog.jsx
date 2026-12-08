@@ -17,6 +17,18 @@ const HelpDialog = memo(function HelpDialog() {
           <div className="help-items">
             <div>
               <span>
+                <Icon name="plus" />
+              </span>
+              <p>
+                <strong>缩放与移动</strong>
+                <span>
+                  Mac 使用 ⌘ Command + 滚轮，其他系统使用 Ctrl +
+                  滚轮平滑缩放（5%–500%）。按住鼠标中键拖动视野；点击缩放比例恢复适宽。
+                </span>
+              </p>
+            </div>
+            <div>
+              <span>
                 <Icon name="cursor" />
               </span>
               <p>

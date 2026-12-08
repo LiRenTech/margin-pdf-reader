@@ -145,7 +145,7 @@
   color-scheme: dark;
 }
 /* User-adjustable endpoints, applied to both pages and thumbnails. */
-.dark .pdf-page > .page-canvas,
+.dark .pdf-page .page-canvas,
 .dark .thumbnail-paper canvas {
   filter: grayscale(1) invert(1) contrast(var(--pdf-dark-contrast, 0.7777778))
     brightness(var(--pdf-dark-brightness, 1.125));
