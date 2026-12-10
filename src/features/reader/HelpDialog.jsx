@@ -94,7 +94,8 @@ const HelpDialog = memo(function HelpDialog() {
             </span>
             <p>
               笔记只保存在当前浏览器，PDF 原件不会改写。清除网站数据会删除笔记。可通过顶栏“批注导入
-              / 导出”复制压缩字符串备份或迁移，不会自动云同步。
+              / 导出”复制压缩字符串备份或迁移，也可导出 JSON 元数据与格式说明供 AI
+              读取，不会自动云同步。
             </p>
           </div>
         </section>

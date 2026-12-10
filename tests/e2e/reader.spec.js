@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 
 const pdf = fileURLToPath(new URL('../../public/assets/welcome.pdf', import.meta.url));
 const zoomModifier = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -229,7 +230,7 @@ test('subpath build opens PDF, draws once, undoes, exports, and restores stored 
   await page.locator('#redoButton').click();
   await expect(page.locator('#notesCount')).toHaveText('1');
   await page.locator('#transferButton').click();
-  await expect(page.locator('#exportString')).toHaveValue(/^阅1/);
+  await expect(page.locator('#exportString')).toHaveValue(/^阅2/);
   const exported = await page.locator('#exportString').inputValue();
   await page.locator('#importTransferTab').click();
   await page.locator('#importString').fill(exported);
@@ -268,6 +269,55 @@ test('subpath build opens PDF, draws once, undoes, exports, and restores stored 
   await page.locator('#zoomIn').click();
   await expect(page.locator('.pdf-page.loaded .ink-layer').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/reader-desktop.png' });
+});
+
+test('AI export copies readable JSON and Prompt and downloads metadata', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openPdf(page);
+  await page.locator('#transferButton').click();
+  await page.locator('#aiTransferTab').click();
+  await expect(page.locator('#copyAiExport')).toBeEnabled();
+  expect(JSON.parse(await page.locator('#aiJson').inputValue()).summary).toEqual({
+    annotationCount: 0,
+    bookmarkCount: 0,
+  });
+  await page.locator('#closeTransfer').click();
+  await stroke(page);
+  await page.locator('#transferButton').click();
+  await page.locator('#aiTransferTab').click();
+  await expect(page.locator('#copyAiExport')).toBeEnabled();
+  const json = await page.locator('#aiJson').inputValue();
+  const prompt = await page.locator('#aiPrompt').inputValue();
+  const data = JSON.parse(json);
+  expect(data.document).toEqual({ fileName: 'welcome.pdf', pageCount: 3 });
+  expect(data.annotations).toHaveLength(1);
+  expect(data.annotations[0]).toMatchObject({ type: 'line', page: 1, frame: 0 });
+  expect(prompt).toContain('不包含 PDF 全文');
+  await page.locator('#copyAiJson').click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(json);
+  await page.locator('#copyAiExport').click();
+  const combined = await page.evaluate(() => navigator.clipboard.readText());
+  expect(combined).toContain(prompt);
+  expect(combined.endsWith(json)).toBe(true);
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#downloadAiJson').click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('welcome-批注元数据.json');
+  expect(await readFile(await download.path(), 'utf8')).toBe(json);
+  await page.screenshot({ path: 'test-results/reader-ai-export-desktop.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#copyAiExport').scrollIntoViewIfNeeded();
+  const bounds = await page.locator('#copyAiExport').boundingBox();
+  expect(bounds.x).toBeGreaterThanOrEqual(0);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: 'test-results/reader-ai-export-mobile.png' });
+  await page.locator('#exportTransferTab').click();
+  await expect(page.locator('#exportString')).toHaveValue(/^阅2/);
+  await page.locator('#aiTransferTab').click();
+  await expect(page.locator('#aiJson')).toHaveValue(json);
 });
 
 test('React tools, tabs, notes, bookmarks and appearance remain interactive', async ({ page }) => {

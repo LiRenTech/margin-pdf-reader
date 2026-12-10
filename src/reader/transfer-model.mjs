@@ -1,4 +1,5 @@
 import { validate } from './transfer-codec.mjs';
+import { quantizeAnnotation } from './transfer-precision.mjs';
 export const frameFor = (viewport) => [viewport.width, viewport.height, ...viewport.transform];
 export async function collectTransfer(pdf, annotations, bookmarks) {
   const frames = [],
@@ -51,6 +52,7 @@ export function mapItem(item, source, target, offset = 0) {
 }
 // Ignore editor IDs and dates when spotting an already-present mark.
 export function contentKey(n) {
+  n = quantizeAnnotation(n);
   return JSON.stringify([
     n.type || 'bookmark',
     n.page,

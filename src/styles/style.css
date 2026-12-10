@@ -2619,7 +2619,20 @@ body.header-closed .sidebar-reopen {
 }
 .transfer-actions {
   justify-content: flex-end;
+  flex-wrap: wrap;
   margin-top: 14px;
+}
+.transfer-field-label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.transfer-json.textarea {
+  font-family: monospace;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 .transfer-actions .btn,
 .transfer-tabs .btn {

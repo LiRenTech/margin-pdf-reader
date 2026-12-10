@@ -1,9 +1,12 @@
 import { collectTransfer, prepareImport } from './transfer-model.mjs';
+import { createAiExport } from './ai-export.mjs';
 export function initTransfer({ root, scope, state, commit, prepare, notify }) {
   const $ = (id) => scope.element(root.querySelector(`#${id}`));
   let owner = null,
     serial = 0,
     worker = null,
+    aiExport = null,
+    exportFileName = '',
     exportSummary = '';
   const dialog = $('transferDialog'),
     status = $('transferStatus');
@@ -44,7 +47,8 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
     invalidate();
     $('exportSection').hidden = name !== 'export';
     $('importSection').hidden = name !== 'import';
-    for (const id of ['export', 'import'])
+    $('aiSection').hidden = name !== 'ai';
+    for (const id of ['export', 'import', 'ai'])
       $(id + 'TransferTab').setAttribute('aria-pressed', String(id === name));
   }
   function open() {
@@ -52,6 +56,11 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
     prepare();
     owner = state.pdf;
     exportSummary = '';
+    aiExport = null;
+    exportFileName = state.name;
+    $('aiJson').value = '';
+    $('aiPrompt').value = '';
+    setAiActionsDisabled(true);
     $('exportString').value = '';
     $('importString').value = '';
     $('transferOffset').value = '0';
@@ -68,6 +77,62 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
     generateExport();
   };
   $('importTransferTab').onclick = () => mode('import');
+  $('aiTransferTab').onclick = () => {
+    mode('ai');
+    generateAiExport();
+  };
+  function setAiActionsDisabled(disabled) {
+    for (const id of ['copyAiJson', 'copyAiExport', 'downloadAiJson']) $(id).disabled = disabled;
+  }
+  async function generateAiExport() {
+    if (aiExport) {
+      status.textContent = '可复制 JSON，或连同 Prompt 一起复制给 AI。';
+      return;
+    }
+    stop();
+    const token = serial;
+    setAiActionsDisabled(true);
+    status.textContent = '正在整理批注元数据…';
+    try {
+      const bundle = await collectTransfer(
+        owner,
+        structuredClone(state.annotations),
+        structuredClone(state.bookmarks),
+      );
+      if (!current(token)) return;
+      aiExport = createAiExport(bundle, exportFileName);
+      $('aiJson').value = aiExport.json;
+      $('aiPrompt').value = aiExport.prompt;
+      setAiActionsDisabled(false);
+      status.textContent = '可复制 JSON，或连同 Prompt 一起复制给 AI。';
+    } catch (error) {
+      if (current(token)) status.textContent = error.message;
+    }
+  }
+  async function copyAiExport(combined) {
+    if (!aiExport) return;
+    try {
+      await navigator.clipboard.writeText(combined ? aiExport.combined : aiExport.json);
+      notify(combined ? 'JSON 与 Prompt 已复制，可粘贴给 AI' : 'JSON 元数据已复制');
+    } catch {
+      $('aiJson').focus();
+      $('aiJson').select();
+      status.textContent = combined
+        ? '无法访问剪贴板，请分别选中上方 JSON 和 Prompt 手动复制。'
+        : '已选中 JSON，请按 ⌘ / Ctrl + C 复制。';
+    }
+  }
+  $('copyAiJson').onclick = () => copyAiExport(false);
+  $('copyAiExport').onclick = () => copyAiExport(true);
+  $('downloadAiJson').onclick = () => {
+    if (!aiExport) return;
+    const url = URL.createObjectURL(new Blob([aiExport.json], { type: 'application/json' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${exportFileName.replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]/g, '_') || '阅读笔记'}-批注元数据.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   async function generateExport() {
     if ($('exportString').value) {
       status.textContent = exportSummary;
@@ -120,13 +185,7 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
     try {
       const bundle = await codec('decode', $('importString').value);
       if (!current(token)) return;
-      const result = await prepareImport(
-        bundle,
-        owner,
-        state.annotations,
-        state.bookmarks,
-        offset,
-      );
+      const result = await prepareImport(bundle, owner, state.annotations, state.bookmarks, offset);
       if (!current(token)) return;
       $('transferPreview').hidden = false;
       $('transferPreviewText').textContent =
@@ -146,7 +205,9 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
         state.bookmarks = state.bookmarks.concat(result.bookmarks);
       });
       dialog.close();
-      notify(`已导入 ${result.annotations.length} 条批注、${result.bookmarks.length} 个书签，可撤销`);
+      notify(
+        `已导入 ${result.annotations.length} 条批注、${result.bookmarks.length} 个书签，可撤销`,
+      );
     } catch (error) {
       if (current(token)) {
         status.textContent = error.message;

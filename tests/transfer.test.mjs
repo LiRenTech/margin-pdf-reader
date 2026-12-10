@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {quantizeAnnotation} from '../src/reader/transfer-precision.mjs';
 import assert from 'node:assert/strict';
 import {denseEncode,denseDecode,encodeTransfer,decodeTransfer,pack,unpack,MAX_BYTES} from '../src/reader/transfer-codec.mjs';
 import {frameFor,mapItem,prepareImport,collectTransfer} from '../src/reader/transfer-model.mjs';
@@ -11,8 +12,8 @@ function fixture(){return {pages:5,frames:[[...frame]],items:[
  {...common,type:'note',point:[170,80],text:'正文\t与换行\n完整保留',quads:[[[1,2],[3,4],[5,6],[7,8]]]},
  {...common,page:5,type:'bookmark',name:'重读这里',x:.123456789123,y:.987654321,updatedAt:time-123},
 ]};}
-test('binary and compressed round trips preserve exact doubles, all point samples, text and timestamps',async()=>{
- const b=fixture();assert.deepEqual(unpack(pack(b)),b);const e=await encodeTransfer(b);assert.deepEqual(await decodeTransfer(e.text),b);
+test('legacy binary and compressed round trips preserve exact doubles, all point samples, text and timestamps',async()=>{
+ const b=fixture();assert.deepEqual(unpack(pack(b,1),1),b);const e=await encodeTransfer(b,{version:1});assert.deepEqual(await decodeTransfer(e.text),b);
  console.log(`transfer benchmark: JSON ${JSON.stringify(b).length} chars, binary ${e.rawBytes} bytes, compressed ${e.compressedBytes} bytes, export ${e.text.length} chars`);
  assert.ok(e.text.length<JSON.stringify(b).length/3);
 });
@@ -20,8 +21,8 @@ test('dense alphabet preserves bytes for all bit endings, has no controls, white
  for(let n=0;n<100;n++){const bytes=crypto.getRandomValues(new Uint8Array(n)),s=denseEncode(bytes);assert.deepEqual(denseDecode(s).slice(0,n),bytes);assert.equal(s.normalize('NFC'),s);assert.equal(s.normalize('NFKC'),s);assert.match(s,/^[\u3400-\u4dbf\u4e00-\u9fff\uac00-\uc03f]*$/);}
 });
 test('copy wrapping and Unicode decomposition are tolerated; edits, truncation and wrong versions are rejected',async()=>{
- const {text}=await encodeTransfer(fixture());assert.deepEqual(await decodeTransfer(text.normalize('NFD').replace(/(.{17})/gu,'$1\n')),fixture());
- for(const bad of [text.slice(0,-1),text+'一','阅2'+text.slice(2),text.slice(0,9)+'!'+text.slice(10),text.slice(0,9)+(text[9]==='一'?'二':'一')+text.slice(10)])await assert.rejects(()=>decodeTransfer(bad));
+ const {text}=await encodeTransfer(fixture());assert.deepEqual(await decodeTransfer(text.normalize('NFD').replace(/(.{17})/gu,'$1\n')),{...fixture(),items:fixture().items.map(quantizeAnnotation)});
+ for(const bad of [text.slice(0,-1),text+'一','阅3'+text.slice(2),text.slice(0,9)+'!'+text.slice(10),text.slice(0,9)+(text[9]==='一'?'二':'一')+text.slice(10)])await assert.rejects(()=>decodeTransfer(bad));
 });
 test('empty exports and single dot strokes round trip',async()=>{
  for(const b of [{pages:1,frames:[],items:[]},{pages:1,frames:[frame],items:[{...common,type:'draw',width:2,points:[[1,2]]}]}])assert.deepEqual(await decodeTransfer((await encodeTransfer(b)).text),b);
@@ -53,7 +54,7 @@ test('only marked pages are read and identical frames are shared on collection',
 
 test('signed zero and non-rectangular quads retain their IEEE754 values',()=>{
  const b={pages:1,frames:[frame],items:[{...common,type:'line',width:2,start:[0,-0],end:[10,0]},{...common,type:'highlight',quads:[[[-0,1],[2,1],[2,3],[0,3]]]}]};
- assert.deepEqual(unpack(pack(b)),b);
+ assert.deepEqual(unpack(pack(b,1),1),b);
 });
 test('decompression is bounded by the declared length and oversized declarations are rejected',async()=>{
  const uint=n=>{const a=[];do{const b=n%128;n=Math.floor(n/128);a.push(b+(n?128:0));}while(n);return a;};

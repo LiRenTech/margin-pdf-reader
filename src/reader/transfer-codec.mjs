@@ -1,6 +1,9 @@
-// MARGIN transfer v1: schema-packed metadata + byte-shuffled IEEE754 coordinates,
-// optional raw DEFLATE, CRC32, then 15 bits per printable BMP character.
-export const PREFIX = '阅1';
+import { BOOKMARK_SCALE, COORDINATE_SCALE, quantizeAnnotation } from './transfer-precision.mjs';
+
+// v2 uses signed fixed-point varints and per-stroke integer deltas for geometry.
+// Frames and stroke widths retain exact IEEE754 values. Both versions use DEFLATE + CRC32.
+export const PREFIX = '阅2';
+const LEGACY_PREFIX = '阅1';
 export const MAX_BYTES = 16 * 1024 * 1024;
 const TYPES = ['highlight', 'draw', 'line', 'note', 'bookmark'];
 const COLORS = ['yellow', 'red', 'green', 'blue', 'pink'];
@@ -114,8 +117,10 @@ export function denseDecode(text) {
 }
 
 // No random object IDs are exported: they are local editing handles, not annotation content.
-export function pack(bundle) {
+export function pack(bundle, version = 2) {
+  check(version === 1 || version === 2);
   validate(bundle);
+  if (version === 2) bundle = { ...bundle, items: bundle.items.map(quantizeAnnotation) };
   const w = new Writer(),
     numbers = [],
     strings = [],
@@ -129,9 +134,12 @@ export function pack(bundle) {
     w.uint(indices.get(s));
   };
   const num = (n) => numbers.push(n);
+  const signed = (n) => w.uint(n >= 0 ? n * 2 : -n * 2 - 1);
+  const coordinate = (n, scale = COORDINATE_SCALE) =>
+    version === 1 ? num(n) : signed(Math.round(n * scale));
   const point = (p) => {
-    num(p[0]);
-    num(p[1]);
+    coordinate(p[0]);
+    coordinate(p[1]);
   };
   w.uint(bundle.pages);
   w.uint(bundle.frames.length);
@@ -160,20 +168,33 @@ export function pack(bundle) {
     str(n.quote);
     if (n.type === 'bookmark') {
       str(n.name);
-      point([n.x, n.y]);
+      coordinate(n.x, BOOKMARK_SCALE);
+      coordinate(n.y, BOOKMARK_SCALE);
       continue;
     }
     if (n.type === 'draw' || n.type === 'line') num(n.width);
     if (n.type === 'draw') {
       w.uint(n.points.length);
-      n.points.forEach(point);
+      if (version === 1) n.points.forEach(point);
+      else {
+        let previousX = 0,
+          previousY = 0;
+        for (const [x, y] of n.points) {
+          const X = Math.round(x * COORDINATE_SCALE),
+            Y = Math.round(y * COORDINATE_SCALE);
+          signed(X - previousX);
+          signed(Y - previousY);
+          previousX = X;
+          previousY = Y;
+        }
+      }
     }
     if (n.type === 'line') {
       // Most horizontal lines need only three distinct coordinates.
       w.byte(Object.is(n.start[1], n.end[1]) ? 1 : 0);
       point(n.start);
-      num(n.end[0]);
-      if (!Object.is(n.start[1], n.end[1])) num(n.end[1]);
+      coordinate(n.end[0]);
+      if (!Object.is(n.start[1], n.end[1])) coordinate(n.end[1]);
     }
     if (n.type === 'note') point(n.point);
     if (n.type === 'highlight' || n.type === 'note') {
@@ -206,12 +227,13 @@ export function pack(bundle) {
   check(out.data.length + numbers.length * 8 <= MAX_BYTES);
   const floats = new DataView(new ArrayBuffer(numbers.length * 8));
   numbers.forEach((n, i) => floats.setFloat64(i * 8, n, true));
-  // Separate exponent/mantissa byte lanes so nearby coordinates compress well without rounding.
+  // Byte-shuffle the remaining exact floats (all geometry in v1; frames and widths in v2).
   for (let lane = 0; lane < 8; lane++)
     for (let i = 0; i < numbers.length; i++) out.byte(floats.getUint8(i * 8 + lane));
   return Uint8Array.from(out.data);
 }
-export function unpack(bytes) {
+export function unpack(bytes, version = 2) {
+  check(version === 1 || version === 2);
   check(bytes.length <= MAX_BYTES);
   const r = new Reader(bytes),
     decoder = new TextDecoder('utf-8', { fatal: true }),
@@ -230,7 +252,8 @@ export function unpack(bytes) {
     check(cursor < length);
     return floats.getFloat64(cursor++ * 8, true);
   };
-  const point = () => [num(), num()];
+  const coordinate = (scale = COORDINATE_SCALE) => (version === 1 ? num() : signed() / scale);
+  const point = () => [coordinate(), coordinate()];
   const str = () => {
     const i = m.uint(strings.length);
     check(i < strings.length);
@@ -266,19 +289,31 @@ export function unpack(bytes) {
     if (quote) n.quote = quote;
     if (n.type === 'bookmark') {
       n.name = str();
-      [n.x, n.y] = point();
+      n.x = coordinate(BOOKMARK_SCALE);
+      n.y = coordinate(BOOKMARK_SCALE);
     }
     if (n.type === 'draw' || n.type === 'line') n.width = num();
     if (n.type === 'draw') {
       const count = m.uint(1000000);
-      check(count * 2 <= length - cursor);
-      n.points = Array.from({ length: count }, point);
+      check(count * 2 <= (version === 1 ? length - cursor : m.a.length - m.p));
+      if (version === 1) n.points = Array.from({ length: count }, point);
+      else {
+        let x = 0,
+          y = 0;
+        n.points = Array.from({ length: count }, () => {
+          x += signed();
+          y += signed();
+          check(Number.isSafeInteger(x) && Number.isSafeInteger(y));
+          check(Math.abs(x) <= 1e12 * COORDINATE_SCALE && Math.abs(y) <= 1e12 * COORDINATE_SCALE);
+          return [x / COORDINATE_SCALE, y / COORDINATE_SCALE];
+        });
+      }
     }
     if (n.type === 'line') {
       const mode = m.byte();
       check(mode <= 1);
       n.start = point();
-      n.end = [num(), mode ? n.start[1] : num()];
+      n.end = [coordinate(), mode ? n.start[1] : coordinate()];
     }
     if (n.type === 'note') {
       n.point = point();
@@ -406,8 +441,8 @@ async function transform(bytes, decompress = false, limit = MAX_BYTES) {
   }
   return out;
 }
-export async function encodeTransfer(bundle) {
-  const raw = pack(bundle);
+export async function encodeTransfer(bundle, { version = 2 } = {}) {
+  const raw = pack(bundle, version);
   let compressed;
   try {
     compressed = await transform(raw);
@@ -424,7 +459,7 @@ export async function encodeTransfer(bundle) {
   for (let i = 0; i < 4; i++) w.byte((crc >>> (8 * i)) & 255);
   w.bytes(body);
   return {
-    text: PREFIX + denseEncode(Uint8Array.from(w.data)),
+    text: (version === 1 ? LEGACY_PREFIX : PREFIX) + denseEncode(Uint8Array.from(w.data)),
     rawBytes: raw.length,
     compressedBytes: body.length,
   };
@@ -432,8 +467,8 @@ export async function encodeTransfer(bundle) {
 export async function decodeTransfer(input) {
   check(typeof input === 'string' && input.length < MAX_BYTES);
   const text = input.replace(/\s/g, '').normalize('NFC');
-  if (!text.startsWith(PREFIX))
-    throw new Error('不是受支持的批注字符串，请粘贴以“阅1”开头的完整内容。');
+  const version = text.startsWith(PREFIX) ? 2 : text.startsWith(LEGACY_PREFIX) ? 1 : 0;
+  if (!version) throw new Error('不是受支持的批注字符串，请粘贴以“阅1”或“阅2”开头的完整内容。');
   const bytes = denseDecode(text.slice(PREFIX.length)),
     r = new Reader(bytes),
     rawLength = r.uint(MAX_BYTES),
@@ -447,5 +482,5 @@ export async function decodeTransfer(input) {
   check(denseEncode(bytes.subarray(0, end)) === text.slice(PREFIX.length));
   const raw = mode ? await transform(body, true, rawLength) : body;
   check(raw.length === rawLength && crc32(raw) === crc >>> 0);
-  return unpack(raw);
+  return unpack(raw, version);
 }
