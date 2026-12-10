@@ -74,9 +74,6 @@ const TransferDialog = memo(function TransferDialog() {
             </label>
           </div>
           <div className="transfer-actions">
-            <button id="parseTransfer" className="btn" data-variant="outline">
-              检查字符串
-            </button>
             <button id="applyTransfer" className="btn" disabled>
               合并导入
             </button>

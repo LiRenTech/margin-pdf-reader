@@ -201,15 +201,6 @@ export default function ReaderHeader() {
           </div>
         </div>
         <div className="header-actions">
-          <ToolButton
-            id="transferButton"
-            icon="saved"
-            label="批注导入与导出"
-            data-tooltip="批注导入 / 导出"
-            data-size="icon"
-            disabled={!reader.hasDocument}
-            onClick={() => command('openTransfer')}
-          />
           <AppearanceButtons />
           <ToolButton
             id="helpButton"
@@ -238,7 +229,21 @@ export default function ReaderHeader() {
               height="20"
             />
           </a>
-          <button className="btn" id="openButton" onClick={() => input.current.click()}>
+          <button
+            className="btn header-file-action"
+            id="transferButton"
+            aria-label="批注导入与导出"
+            disabled={!reader.hasDocument}
+            onClick={() => command('openTransfer')}
+          >
+            <Icon name="saved" />
+            <span>批注导入 / 导出</span>
+          </button>
+          <button
+            className="btn header-file-action"
+            id="openButton"
+            onClick={() => input.current.click()}
+          >
             <Icon name="folder" />
             <span>打开 PDF</span>
           </button>

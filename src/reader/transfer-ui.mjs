@@ -4,8 +4,6 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
   let owner = null,
     serial = 0,
     worker = null,
-    bundle = null,
-    preview = null,
     exportSummary = '';
   const dialog = $('transferDialog'),
     status = $('transferStatus');
@@ -37,10 +35,9 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
     !scope.disposed && token === serial && owner === state.pdf && dialog.open;
   function invalidate() {
     stop();
-    bundle = null;
-    preview = null;
-    $('applyTransfer').disabled = true;
+    $('applyTransfer').disabled = !$('importString').value.trim();
     $('transferPreview').hidden = true;
+    $('skipMissing').checked = false;
     status.textContent = '';
   }
   function mode(name) {
@@ -111,50 +108,52 @@ export function initTransfer({ root, scope, state, commit, prepare, notify }) {
   $('exportString').onclick = () => $('exportString').select();
   $('importString').oninput = invalidate;
   $('transferOffset').oninput = invalidate;
-  $('skipMissing').onchange = () => {
-    $('applyTransfer').disabled =
-      !preview ||
-      (!preview.annotations.length && !preview.bookmarks.length) ||
-      (preview.missing > 0 && !$('skipMissing').checked);
-  };
-  $('parseTransfer').onclick = async () => {
-    invalidate();
+  $('applyTransfer').onclick = async () => {
+    if (owner !== state.pdf || state.loading || $('applyTransfer').disabled) return;
+    stop();
     const token = serial;
+    const skipMissing = $('skipMissing').checked;
+    const offset = Number($('transferOffset').value);
+    $('applyTransfer').disabled = true;
+    $('transferPreview').hidden = true;
     status.textContent = '正在读取并检查批注…';
     try {
-      bundle = await codec('decode', $('importString').value);
+      const bundle = await codec('decode', $('importString').value);
       if (!current(token)) return;
       const result = await prepareImport(
         bundle,
         owner,
         state.annotations,
         state.bookmarks,
-        Number($('transferOffset').value),
+        offset,
       );
       if (!current(token)) return;
-      preview = result;
       $('transferPreview').hidden = false;
       $('transferPreviewText').textContent =
         `可导入 ${result.annotations.length} 条批注、${result.bookmarks.length} 个书签；已存在 ${result.duplicates} 项。${result.missing ? `有 ${result.missing} 项对应的页码超出当前 PDF（${owner.numPages} 页），请调整页码偏移或选择跳过。` : ''}`;
       $('skipMissingRow').hidden = !result.missing;
-      $('skipMissing').onchange();
-      status.textContent = '检查完成。导入将合并到当前 PDF，现有批注会保留。';
+      if (result.missing && !skipMissing) {
+        status.textContent = '尚未导入：存在超出当前 PDF 的页码，请调整页码偏移或勾选跳过后重试。';
+        return;
+      }
+      if (!result.annotations.length && !result.bookmarks.length) {
+        status.textContent = '没有可导入的新批注或书签。';
+        return;
+      }
+      if (state.loading) return;
+      commit(() => {
+        state.annotations = state.annotations.concat(result.annotations);
+        state.bookmarks = state.bookmarks.concat(result.bookmarks);
+      });
+      dialog.close();
+      notify(`已导入 ${result.annotations.length} 条批注、${result.bookmarks.length} 个书签，可撤销`);
     } catch (error) {
       if (current(token)) {
         status.textContent = error.message;
-        preview = null;
       }
+    } finally {
+      if (current(token)) $('applyTransfer').disabled = !$('importString').value.trim();
     }
-  };
-  $('applyTransfer').onclick = () => {
-    if (!preview || owner !== state.pdf || state.loading || $('applyTransfer').disabled) return;
-    const result = preview;
-    commit(() => {
-      state.annotations = state.annotations.concat(result.annotations);
-      state.bookmarks = state.bookmarks.concat(result.bookmarks);
-    });
-    dialog.close();
-    notify(`已导入 ${result.annotations.length} 条批注、${result.bookmarks.length} 个书签，可撤销`);
   };
   return { open };
 }

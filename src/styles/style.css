@@ -192,12 +192,12 @@ textarea {
 .header-actions .btn {
   height: 36px;
 }
-.header-actions #openButton {
+.header-actions .header-file-action {
   margin-left: 7px;
   padding: 0 15px;
   font-size: 12px;
 }
-.header-actions #openButton svg {
+.header-actions .header-file-action svg {
   width: 17px;
   height: 17px;
 }
@@ -1449,7 +1449,7 @@ body.notes-closed .notes-sidebar {
   .header-actions {
     gap: 3px;
   }
-  .header-actions #openButton {
+  .header-actions .header-file-action {
     margin-left: 4px;
   }
   .document-title .badge {
@@ -1641,14 +1641,14 @@ body.notes-closed .notes-sidebar {
     font-size: 10px;
     font-weight: 500;
   }
-  .header-actions #openButton {
+  .header-actions .header-file-action {
     padding: 0 10px;
     gap: 6px;
     font-size: 10px;
     height: 33px;
     margin: 0;
   }
-  .header-actions #openButton svg {
+  .header-actions .header-file-action svg {
     width: 15px;
   }
   .reader-toolbar {
@@ -1985,7 +1985,7 @@ body.resizing-sidebar * {
 .header-actions .btn[data-size='icon'] {
   width: 28px;
 }
-.header-actions #openButton {
+.header-actions .header-file-action {
   height: 28px;
   padding: 0 9px;
   margin-left: 3px;
